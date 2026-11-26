@@ -53,7 +53,7 @@ export default class WorkspaceChrome extends View {
     const t = theme();
     return this.button("main-menu", h_flex().relative().child(svg("mods/adwaita-chrome/open-menu.svg").size(16))
         .when(Boolean(updates().app.ready), b => b.child(div().absolute().top(-2).right(-3).size(6).rounded_full().bg(t.accent))),
-      () => openOverlay({ mod: "adwaita-mainmenu", kind: "popup", width: 240, height: 145 }));
+      () => openOverlay({ mod: "adwaita-mainmenu", kind: "popup", width: 300, height: 145 }));
   }
   render() {
     const t = theme();

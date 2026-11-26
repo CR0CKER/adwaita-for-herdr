@@ -1,1 +1,9 @@
-{ "place": "none", "title": "Main menu", "overlay": { "kind": "popup", "width": 240, "height": 145 } }
+{
+  "place": "none",
+  "title": "Main menu",
+  "overlay": {
+    "kind": "popup",
+    "width": 300,
+    "height": 145
+  }
+}
