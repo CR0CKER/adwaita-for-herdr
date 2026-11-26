@@ -40,8 +40,11 @@ Three layers, by how well they survive Herdr updates:
    to an invalid layout or settings file.
 5. Light mode without touching the desktop: add `"appearance": "light"` to settings.json, shoot,
    remove it.
-6. Restarting the window doesn't touch terminals (they live in herdr-core): kill the `herdr-app`
-   PID (`pgrep -x herdr-app`) and start `herdr-app` again.
+6. Restarting the window doesn't touch terminals (they live in herdr-core): quit it (Ctrl+Q) and
+   open Herdr from the app launcher. **Never start `herdr-app` (or `hc`'s server) from an agent's
+   shell**: herdr-core inherits that shell's environment and hands it to every terminal. Started
+   from a Claude Code session, Claude Code inside Herdr saw `CLAUDE_CODE_CHILD_SESSION` and turned
+   transcript saving off (2026-11-26). `herdr-app shot`/`do`/`check` are clients and are safe.
 
 ## Sources of values
 
