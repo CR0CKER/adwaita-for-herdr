@@ -8,9 +8,9 @@ window controls and Adwaita icons. It belongs with Adwaita for
 
 Built for **Herdr 0.1.18** on GNOME 49. Herdr updates itself often; see [Updating](#updating).
 
-![Adwaita for Herdr in light mode: a GNOME Files-style sidebar with Spaces and Agents, a centred bold title and a ☰ menu, a flat header with one tab and a round close button, and Claude Code running in the terminal](docs/screenshots/light.png)
+![Adwaita for Herdr in dark mode: a GNOME Files-style sidebar with Spaces and Agents, a centred bold title and a ☰ menu, a flat header with one tab and a round close button, and Claude Code running in the terminal](docs/screenshots/dark.png)
 
-![The same window in dark mode](docs/screenshots/dark.png)
+![The same window in light mode](docs/screenshots/light.png)
 
 ## Requirements
 
