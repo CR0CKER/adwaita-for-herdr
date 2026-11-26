@@ -93,7 +93,7 @@ that command.
   `herdr-app`).
 - **Sidebar animation:** layout nodes can't transition. The toggle steps `layout.resize` every
   16 ms for 250 ms (ease-out cubic) from a `cx.spawn` task; a token stops an older slide, and a
-  mid-slide width is never saved as `sidebar.width`. Each step resizes the terminals; Nils found it
+  mid-slide width is never saved as `sidebar.width`. Each step resizes the terminals; on an M1 it looked
   smooth on the M1.
 - **Popups need a click to anchor:** `mod.open` of a `kind: "popup"` from the command line shows
   nothing (the ☰ menu); dialogs (`kind: "dialog"`) open fine that way, so test those with
@@ -125,7 +125,7 @@ that command.
 5. Light mode without touching the desktop: add `"appearance": "light"` to settings.json, shoot,
    remove it.
 6. To see the rail: `herdr-app do layout.resize '{"id":"sidebar","px":44}'`, shoot, resize back to
-   the width Nils had (`sidebar.width` in `shared.json`, default 268).
+   the width it had (`sidebar.width` in `shared.json`, default 268).
 7. Restart the window by quitting it (Ctrl+Q) and opening Herdr from the launcher; terminals keep
    running in herdr-core.
 
