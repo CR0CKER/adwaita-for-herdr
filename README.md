@@ -1,0 +1,86 @@
+# Adwaita for Herdr
+
+Makes the [Herdr](https://herdr.dev) desktop app look like a GNOME app: libadwaita's colours in light
+and dark, Ptyxis' terminal colours, Adwaita Sans and Adwaita Mono, flat GNOME header bars, GNOME's
+window controls and Adwaita icons. It belongs with Adwaita for
+[Logseq](https://github.com/CR0CKER/adwaita-for-logseq), [Tine](https://github.com/CR0CKER/adwaita-for-tine),
+[Sable](https://github.com/CR0CKER/adwaita-for-sable) and [calibre](https://github.com/CR0CKER/adwaita-for-calibre).
+
+Built for **Herdr 0.1.18** on GNOME 49. Herdr updates itself often; see [Updating](#updating).
+
+## Install
+
+```bash
+scripts/install.sh
+```
+
+It copies the theme, layout and mods into `~/.config/herdr-app/`, sets the theme and fonts in
+`settings.json`, and switches the window to the **Adwaita** layout. Herdr applies it at once.
+
+To undo: `scripts/install.sh --remove` (switches back to Herdr's own layout and removes the files and
+settings it added). If anything goes wrong, Herdr's `Ctrl+Alt+Shift+Esc` always returns to its default
+layout.
+
+## What changes
+
+**Colours** (`themes/adwaita-light.json`, `themes/adwaita-dark.json`, made by `scripts/palette.py`):
+- libadwaita 49's surfaces, text, borders and state colours, flattened to plain colours: the sidebar
+  and its header in the sidebar colour, the content in the view colour.
+- The **yellow** GNOME accent, with libadwaita's lighter standalone accent for text and focus.
+  Another accent: `scripts/palette.py teal` (any GNOME accent name or `#rrggbb`), then install again.
+- Terminal colours from Ptyxis' default "GNOME" palette, so Herdr's terminals match Ptyxis.
+- The window follows the system's light or dark style.
+
+**Fonts:** Adwaita Sans for the interface, Adwaita Mono for terminals.
+
+**Header bars:**
+- 47px, as libadwaita's. The content-side header is flat, in the terminal's own colour, with no line
+  below it.
+- Window controls follow GNOME's button layout (`org.gnome.desktop.wm.preferences button-layout`):
+  libadwaita's round 24px buttons with GTK's own icons. With GNOME's default only a close button shows.
+- Tabs are flat, like libadwaita's tab bar: the selected tab filled lightly, 9px corners. Header
+  buttons are libadwaita's 34px flat buttons.
+
+**Sidebar:**
+- GNOME Files-sized rows: 36px, 9px corners.
+- Adwaita symbolic icons in place of Herdr's for search, the sidebar toggle, settings, add, folders,
+  computers and the rest that have an Adwaita counterpart.
+- No lines between sections or above the footer; the sidebar meets the content with libadwaita's
+  sidebar shade.
+
+**Content:**
+- A tab's only terminal fills the content area, like Ptyxis, with no card around it. Split panes get
+  12px corners and a softer accent focus ring.
+- No lines under pane headers or above the status bar; the status bar is in the terminal's colour.
+
+## Known limits
+
+- **Menus, the picker and dialogs** keep Herdr's layout. They take the Adwaita popover colour and
+  text colours, but their corner radius and frame are drawn by Herdr itself.
+- **Window corners and shadow** are drawn by Herdr. The GNOME Shell extension
+  [Rounded Window Corners Reborn](https://extensions.gnome.org/extension/7048/rounded-window-corners-reborn/)
+  can round them.
+- **Git icons** (branch, compare) and a few others stay Herdr's: Adwaita has no counterpart.
+- **Window controls on the left** (a button layout like `close:`) aren't drawn; only the right-hand
+  side of the button layout is used. A changed button layout applies when the window restarts.
+- **Interface text** keeps Herdr's sizes (13px), a little smaller than GNOME's 11pt.
+
+## Updating
+
+The layout and mods are copies of Herdr's, and Herdr never updates copies. After a Herdr update:
+
+```bash
+scripts/sync.sh           # what changed in Herdr's originals since our copies were made
+scripts/sync.sh --save    # keep the new originals in upstream/<version>/ for the next time
+```
+
+Merge what's useful into the copies, bump each copy's `cloned_from.version`, then
+`scripts/install.sh`. Details in [docs/development.md](docs/development.md).
+
+## License
+
+Apache 2.0 (the layout and mods are modified copies of Herdr's, which are Apache 2.0). Adwaita icons:
+LGPL-3.0-only or CC-BY-SA-3.0. See [NOTICE](NOTICE).
+
+GNOME is a trademark of the GNOME Foundation. This theme is designed for use with GNOME but is not
+affiliated with or endorsed by the GNOME Foundation or the GNOME Project.
