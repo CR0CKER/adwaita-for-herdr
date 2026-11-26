@@ -48,6 +48,13 @@ export default class WorkspaceChrome extends View {
     return div().id(id).size(34).flex_none().flex().items_center().justify_center().rounded(9).text_color(t.foreground).hover(s => s.bg(t.hover).text_color(t.foreground))
       .on_mouse_down("left", (_e, cx) => cx.stop_propagation()).on_click(action).child(label);
   }
+  // GNOME's ☰ main menu button; a dot when an update is ready (it's under Preferences).
+  menuButton() {
+    const t = theme();
+    return this.button("main-menu", h_flex().relative().child(svg("mods/adwaita-chrome/open-menu.svg").size(16))
+        .when(Boolean(updates().app.ready), b => b.child(div().absolute().top(-2).right(-3).size(6).rounded_full().bg(t.accent))),
+      () => openOverlay({ mod: "adwaita-mainmenu", kind: "popup", width: 240, height: 145 }));
+  }
   render() {
     const t = theme();
     const collapsed = narrow();
@@ -57,18 +64,14 @@ export default class WorkspaceChrome extends View {
         .text_color(dim ? t.dim : t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
         .on_click(action).child(svg(`mods/adwaita-chrome/${icon}.svg`).size(16))
         .when(!collapsed, el => el.child(label));
-      const ready = div().size(6).rounded_full().bg(t.accent);
       return v_flex().size_full().bg(t.chrome).px(8).pt(4).pb(8).text_size(13)
-        .when(collapsed, el => el.px(0).items_center())
-        // Wide: Settings is in the header bar's ☰ main menu, as in GNOME apps. The rail has no room for it.
-        .when(collapsed, el => el.child(row("settings", "settings", "Settings", false, () => run("app.settings"))
-          .when(Boolean(updates().app.ready), el => el.child(ready.absolute().top(5).right(6)))))
-        .child(row("machine", "plus", "Add machine", true, () => run("mod.open", { name: "machine-add" })));
+        .when(collapsed, el => el.p(0).items_center())
+        // The rail: just the ☰ main menu (Preferences is in it); the header has no room for it.
+        .when(collapsed, el => el.justify_center().child(this.menuButton()))
+        .when(!collapsed, el => el.child(row("machine", "plus", "Add machine", true, () => run("mod.open", { name: "machine-add" }))));
     }
     const mac = window()?.platform === "macos";
-    const menu = this.button("main-menu", h_flex().relative().child(svg("mods/adwaita-chrome/open-menu.svg").size(16))
-        .when(Boolean(updates().app.ready), b => b.child(div().absolute().top(-2).right(-3).size(6).rounded_full().bg(t.accent))),
-      () => openOverlay({ mod: "adwaita-mainmenu", kind: "popup", width: 240, height: 145 }));
+    const menu = this.menuButton();
     // An AdwHeaderBar: buttons at the ends, 6px from the edges; the title bold at the interface
     // size (11pt = 14.67px), centred on the whole bar, no app icon.
     return h_flex().relative().size_full().bg(t.chrome).px(6).gap(6).items_center()
