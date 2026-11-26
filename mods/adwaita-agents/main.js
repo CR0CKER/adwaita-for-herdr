@@ -325,20 +325,26 @@ export default class Agents extends View {
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
       if (collapsed) {
-        return h_flex()
+        // The rail: the agent's program icon in a 32px cell, its status on the icon's corner
+        // (a spinner while working, a dot when it needs you or is done), the name as a tooltip.
+        const ring = a.focused ? t.selected : t.chrome;
+        const badge = a.status === "working"
+          ? svg("mods/adwaita-chrome/spinner.svg").size(10).text_color(t.working).spin(900)
+          : a.status === "blocked" || a.status === "done"
+            ? div().size(10).rounded(5).border_2().border_color(ring).bg(a.status === "blocked" ? t.blocked : t.done)
+            : null;
+        return h_flex().flex_none().justify_center().child(h_flex()
           .id(`ag-${a.address}`)
-          .h(26)
-          .mx(6)
-          .px(2)
-          .rounded(6)
-          .flex_none()
+          .size(32)
+          .rounded(9)
           .items_center()
-          .gap(4)
+          .justify_center()
+          .tooltip(a.space_name ? `${label(a)} · ${a.space_name}` : label(a))
           .when(a.focused, (el) => el.bg(t.selected))
           .hover((s) => s.bg(t.hover))
           .on_click(() => run("pane.focus", { pane: a.pane }))
-          .child(div().flex_1().min_w(0).whitespace_nowrap().text_right().text_color(a.focused ? t.foreground : t.muted).child(String(i + 1)))
-          .child(h_flex().w(14).flex_none().items_center().justify_center().child(this.status(t, a, true)));
+          .child(div().relative().child(icon(a.program, 18, t.foreground))
+            .when(Boolean(badge), (el) => el.child(div().absolute().right(-5).bottom(-5).child(badge)))));
       }
       const when = this.since(a);
       const idle = a.status === "idle" && !a.focused;

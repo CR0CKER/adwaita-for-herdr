@@ -519,21 +519,28 @@ export default class Spaces extends View {
       );
   }
 
-  compact({ w, i }, t) {
+  // The rail: the space's own letter tile (as in the wide list) in a 32px cell, its status as a
+  // dot on the tile's corner (only when it needs you or is done), the name as a tooltip.
+  compact({ w }, t) {
+    const color = (shared("space.colors") ?? {})[w.id] ?? "ansi6";
+    const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
+    const speaks = w.status === "blocked" || w.status === "done";
     return railCell(h_flex()
       .id(`space-${w.id}`)
-      .relative()
-      .w(RAIL_CELL)
-      .h(26)
-      .rounded(6)
+      .size(RAIL_CELL)
+      .rounded(9)
       .justify_center()
       .items_center()
+      .tooltip(w.name)
       .when(w.active, (el) => el.bg(t.selected))
       .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
       .on_click(() => run("space.select", { id: w.id }))
-      .child(div().text_color(w.active ? t.foreground : t.muted).child(String(i + 1)))
-      .child(div().absolute().right(5).text_color(tone(t, w.status)).child(glyph(w.status))));
+      .child(div().relative().size(20).rounded(6).bg(fill).flex().items_center().justify_center()
+        .text_size(12.41).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))
+        .when(speaks, (el) => el.child(div().absolute().right(-4).bottom(-4).size(10).rounded(5)
+          .border_2().border_color(w.active ? t.selected : t.chrome).bg(tone(t, w.status))))));
   }
+
 
   render() {
     const t = theme();

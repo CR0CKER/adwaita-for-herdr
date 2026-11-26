@@ -83,6 +83,9 @@ that the layout loads; bold text is then really bold.
   the bar's start, and a ☰ main menu at the header's end holds Command Palette, Preferences,
   What's New and Keyboard Shortcuts. The footer keeps Add machine; the narrow rail shows search at
   the top and ☰ at the bottom.
+- In the narrow rail, spaces show their coloured letter tile and agents their program icon, each in
+  a 32px cell with its name as a tooltip; a dot on the corner says a space or agent needs you or is
+  done, and a small spinner that an agent is working.
 
 **Content:**
 - A tab's only terminal fills the content area, like Ptyxis, with no card around it. Split panes get

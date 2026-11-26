@@ -18,8 +18,10 @@ close buttons in dialogs, and notifications through GNOME's notification system.
   - A 1px line (text colour at 15%, 8px from the sides, 6px above and below), then "Agents" with
     its rows, 36px.
   - Footer, 48px: "+ Add machine". No lines anywhere else.
-  - Narrow rail (44px, from the sidebar toggle): search, a + and numbered space cells, ☰ in the
-    footer; everything centred.
+  - Narrow rail (44px, from the sidebar toggle): search, a +, then 32px cells (9px corners): each
+    space's 20px letter tile, the separator, each agent's 18px program icon; a 10px status dot on
+    the corner (blocked yellow, done green; a 10px spinner while an agent works), names as
+    tooltips; ☰ in the footer; everything centred.
 - **The sidebar meets the content** with libadwaita's sidebar shade (`#1d1d22` dark), not a light
   line.
 - **Content header, 47px, flat in the terminal's own colour, no line below:** the sidebar toggle
