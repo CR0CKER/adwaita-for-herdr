@@ -6,12 +6,12 @@
     "version": "0.1.18"
   },
   "theme": {
-    "light": "adwaita-light",
-    "dark": "adwaita-dark"
+    "light": "Adwaita-Light",
+    "dark": "Adwaita-Dark"
   },
   "ui_font": "Adwaita Sans",
   "font": "Adwaita Mono",
-  "preview": "layouts/adwaita.svg",
+  "preview": "layouts/Adwaita.svg",
   "children": [
     {
       "id": "sidebar",

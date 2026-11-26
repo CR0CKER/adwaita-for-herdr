@@ -18,4 +18,5 @@ First version, built and installed locally.
 - Round close buttons in place of "Esc" in Preferences, Add a machine, Go to… and Keyboard
   Shortcuts.
 - Ctrl+Q quits; status bar without the palette hint.
+- The + menu styled like ☰; the layout and themes are named "Adwaita", "Adwaita Light/Dark".
 - Scripts: `install.sh` (and `--remove`), `palette.py`, `fonts.py`, `icons.sh`, `sync.sh`.

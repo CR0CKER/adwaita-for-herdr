@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write themes/adwaita-{light,dark}.json for Herdr.
+"""Write themes/Adwaita-{Light,Dark}.json for Herdr (shown as "Adwaita Light/Dark").
 
 Herdr theme files take literal #rrggbb only (no alpha in most slots, no var()),
 so libadwaita's translucent colours are flattened onto the surface they sit on.
@@ -147,7 +147,7 @@ def main():
     name = sys.argv[1] if len(sys.argv) > 1 else "yellow"
     accent, dark_text = ACCENTS.get(name, (name, False))
     for mode in ("light", "dark"):
-        out = ROOT / "themes" / f"adwaita-{mode}.json"
+        out = ROOT / "themes" / f"Adwaita-{mode.capitalize()}.json"
         out.write_text(json.dumps(theme(mode, accent, dark_text), indent=2) + "\n")
         print(out)
 

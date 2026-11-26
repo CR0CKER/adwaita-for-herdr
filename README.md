@@ -33,7 +33,7 @@ scripts/install.sh
 ```
 
 It copies the themes, layout and mods into `~/.config/herdr-app/`, adds the layout's keys to
-`keys.json`, and switches the window to the **adwaita** layout. Herdr applies it at once. The layout
+`keys.json`, and switches the window to the **Adwaita** layout. Herdr applies it at once. The layout
 carries its own theme and fonts, so your other layouts keep theirs.
 
 To undo: `scripts/install.sh --remove` (switches back to Herdr's own layout and removes the files and
@@ -92,6 +92,9 @@ instead of Herdr's in-window pop-ups (where `notify-send` is missing, they stay 
 and in the notification list, under Herdr's name and icon. Clicking one does what clicking Herdr's
 own would (go to that agent). Errors stay on screen until dismissed, as GNOME does for critical
 notifications.
+
+**The tab bar's + menu** (new terminal, start an agent, new space or worktree) is a libadwaita
+popover like ☰: 32px rows, 11pt text, 16px icons.
 
 **Dialogs:** Preferences (Herdr's Settings), Add a machine, the Go to… picker and Keyboard
 Shortcuts have libadwaita's round close button in place of Herdr's "Esc" label (Esc still closes

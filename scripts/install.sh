@@ -16,10 +16,10 @@ case "${1:-}" in --remove) MODE=remove ;; "") ;; *) echo "unknown option $1" >&2
 
 [ -d "$HOME_DIR" ] || { echo "no Herdr config at $HOME_DIR (start Herdr once)" >&2; exit 1; }
 
-# What we own in the Herdr folder: themes/adwaita-*.json, layouts/adwaita.*, mods/adwaita-*.
+# What we own in the Herdr folder: themes/Adwaita-*.json, layouts/Adwaita.*, mods/adwaita-*.
 items() {
-  for f in "$REPO"/themes/adwaita-*.json; do echo "themes/$(basename "$f")"; done
-  for f in "$REPO"/layouts/adwaita.*; do [ -e "$f" ] && echo "layouts/$(basename "$f")"; done
+  for f in "$REPO"/themes/Adwaita-*.json; do echo "themes/$(basename "$f")"; done
+  for f in "$REPO"/layouts/Adwaita.*; do [ -e "$f" ] && echo "layouts/$(basename "$f")"; done
   for d in "$REPO"/mods/adwaita-*/; do [ -d "$d" ] && echo "mods/$(basename "$d")"; done
   return 0
 }
@@ -90,7 +90,7 @@ done
 # The layout carries its theme and fonts; older installs set them in settings.json: remove those.
 settings unset
 keys set
-command -v herdr-app >/dev/null && herdr-app do layout.switch '{"name":"adwaita"}' >/dev/null 2>&1 || true
+command -v herdr-app >/dev/null && herdr-app do layout.switch '{"name":"Adwaita"}' >/dev/null 2>&1 || true
 sleep 1
 for e in "$HOME_DIR"/keys.error "$HOME_DIR"/*.error "$HOME_DIR"/layouts/*.error; do
   [ -e "$e" ] && { echo "Herdr reported a problem in $e:" >&2; cat "$e" >&2; exit 1; }

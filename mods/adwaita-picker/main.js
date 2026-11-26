@@ -126,7 +126,7 @@ export default class Picker extends View {
   }
 
   glyph(t, st) {
-    if (st === "working") return svg("mods/workspace-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900);
+    if (st === "working") return svg("mods/adwaita-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900);
     return div().w(12).flex_none().text_color(t[st] ?? t.dim).child(st === "idle" ? "○" : st ? "●" : "·");
   }
 
@@ -258,7 +258,7 @@ export default class Picker extends View {
       .child(h_flex().items_center().child(div().flex_1().text_size(14.67).font_bold().text_color(t.foreground).child("Go to…")).child(div().id("picker-esc").size(24).flex_none().rounded(12).flex().items_center().justify_center().bg(t.foreground + "1a").text_color(t.foreground).cursor_pointer().hover((s) => s.bg(t.foreground + "26")).active((s) => s.bg(t.foreground + "4d")).on_click(() => this.close()).child(svg("mods/adwaita-tabs/window-close-symbolic.svg").size(16))))
       .child(
         h_flex().h(36).flex_none().px(10).gap(8).items_center().rounded(9).border_1().border_color(t.accent).bg(t.background)
-          .child(svg("mods/workspace-chrome/search.svg").size(15).text_color(t.dim))
+          .child(svg("mods/adwaita-chrome/search.svg").size(15).text_color(t.dim))
           .child(Input.new(this.input).flex_1().h_full().text_size(14.67).text_color(t.foreground)),
       )
       .child(

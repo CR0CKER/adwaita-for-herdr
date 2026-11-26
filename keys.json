@@ -1,5 +1,5 @@
 {
-  "layout:adwaita": {
+  "layout:Adwaita": {
     "ctrl-q": "app.quit",
     "ctrl-,": "mod.open:adwaita-settings",
     "ctrl-shift-k": "mod.open:adwaita-picker",
