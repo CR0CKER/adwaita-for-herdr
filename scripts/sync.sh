@@ -33,6 +33,7 @@ PY
 changed=0
 while read -r kind name clone ver; do
   if [ "$kind" = layouts ]; then old="$REPO/upstream/$ver/layouts/$name.json"; new="$HOME_DIR/layouts/$name.json"
+  elif [[ $name == frame/* ]]; then old="$REPO/upstream/$ver/$name"; new="$HOME_DIR/$name"  # a copy of Herdr's own screen
   else old="$REPO/upstream/$ver/mods/$name"; new="$HOME_DIR/mods/$name"; fi
   [ -e "$old" ] || { echo "!! no upstream copy for $kind/$name at $ver ($old)"; continue; }
   if [ "$ver" = "$NOW" ]; then echo "== $(basename "$clone"): up to date ($ver)"; continue; fi
@@ -49,6 +50,8 @@ if [ "${1:-}" = --save ]; then
   mkdir -p "$REPO/upstream/$NOW/layouts" "$REPO/upstream/$NOW/mods"
   while read -r kind name _ _; do
     if [ "$kind" = layouts ]; then cp "$HOME_DIR/layouts/$name.json" "$REPO/upstream/$NOW/layouts/"
+    elif [[ $name == frame/* ]]; then mkdir -p "$REPO/upstream/$NOW/frame"; rm -rf -- "${REPO:?}/upstream/$NOW/$name"
+      cp -r "$HOME_DIR/$name" "$REPO/upstream/$NOW/$name"; rm -f -- "$REPO/upstream/$NOW/$name"/{gpui-kit,herdr}.d.ts
     else rm -rf -- "${REPO:?}/upstream/$NOW/mods/$name"; cp -r "$HOME_DIR/mods/$name" "$REPO/upstream/$NOW/mods/"
       rm -f -- "$REPO/upstream/$NOW/mods/$name"/{gpui-kit,herdr}.d.ts; fi
   done < <(pairs)

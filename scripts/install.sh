@@ -59,7 +59,7 @@ except FileNotFoundError:
 sec = k.setdefault("layout:adwaita", {})
 ours = {"ctrl-q": "app.quit",
         # the theme's copies of the picker and help dialogs (GNOME close button, not "Esc")
-        "ctrl-shift-k": "mod.open:adwaita-picker",
+        "ctrl-shift-k": "mod.open:adwaita-picker", "ctrl-,": "mod.open:adwaita-settings",
         "ctrl-?": "mod.open:adwaita-help", "ctrl-shift-/": "mod.open:adwaita-help",
         "ctrl-shift-?": "mod.open:adwaita-help"}
 if mode == "set": sec.update(ours)

@@ -74,15 +74,16 @@ and in the notification list, under Herdr's name and icon. Clicking one does wha
 own would (go to that agent). Errors stay on screen until dismissed, as GNOME does for critical
 notifications.
 
-**Dialogs:** Add a machine, the Go to… picker and Keyboard Shortcuts have libadwaita's round close
+**Dialogs:** Preferences (Herdr's Settings), Add a machine, the Go to… picker and Keyboard Shortcuts have libadwaita's round close
 button in place of Herdr's "Esc" label (Esc still closes them), bold titles and 11pt text. They're
-the theme's copies, opened by its buttons, the ☰ menu and the shortcuts (Ctrl+Shift+K, Ctrl+?).
+the theme's copies, opened by its buttons, the ☰ menu and the shortcuts (Ctrl+,, Ctrl+Shift+K, Ctrl+?).
 
 ## Known limits
 
 - **Dialogs Herdr opens itself** keep their "Esc" label: confirmations (close a space) and name
   prompts (rename), the command palette (Ctrl+Shift+P), and Add a machine when opened from Settings
-  or the welcome screen. A layout can't redirect them to a copy.
+  or the welcome screen, and Settings when opened from the command palette. A layout can't redirect
+  them to a copy.
 - **Menus and dialogs** keep Herdr's frame. They take the Adwaita popover colour and
   text colours, but their corner radius and frame are drawn by Herdr itself.
 - **Window corners** stay square: the sidebar and header paint over a layout radius, and Herdr has

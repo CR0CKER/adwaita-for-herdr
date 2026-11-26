@@ -26,7 +26,7 @@ function shortcut(action) {
 
 export const SECTIONS = [
   [["palette", "Command Palette", "app.palette"]],
-  [["settings", "Preferences", "app.settings"], ["whats-new", "What's New", "app.whats_new"], ["help", "Keyboard Shortcuts", "mod.open", { name: "adwaita-help" }, "app.help"]],
+  [["settings", "Preferences", "mod.open", { name: "adwaita-settings" }, "app.settings"], ["whats-new", "What's New", "app.whats_new"], ["help", "Keyboard Shortcuts", "mod.open", { name: "adwaita-help" }, "app.help"]],
 ];
 export const HEIGHT = 6 * 2 + SECTIONS.flat().length * 30 + (SECTIONS.length - 1) * 13;
 
