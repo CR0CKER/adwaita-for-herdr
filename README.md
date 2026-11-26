@@ -8,6 +8,12 @@ window controls and Adwaita icons. It belongs with Adwaita for
 
 Built for **Herdr 0.1.18** on GNOME 49. Herdr updates itself often; see [Updating](#updating).
 
+## Requirements
+
+GNOME 49 with Adwaita Sans, Adwaita Mono and the Adwaita icon theme (Fedora 43 ships them), and
+`notify-send` (libnotify). `scripts/install.sh` needs `python3`. Regenerating the bold fonts
+(`scripts/fonts.py`) needs fontTools: `python3 -m venv .venv && .venv/bin/pip install fonttools`.
+
 ## Install
 
 ```bash
@@ -48,8 +54,7 @@ that the layout loads; bold text is then really bold.
 - Window controls follow GNOME's button layout (`org.gnome.desktop.wm.preferences button-layout`):
   libadwaita's round 24px buttons with GTK's own icons. With GNOME's default only a close button shows.
 - Tabs are flat, like libadwaita's tab bar: titles at 11pt, the selected tab filled lightly, 9px
-  corners, 16px icons and GTK's close icon. Header
-  buttons are libadwaita's 34px flat buttons.
+  corners, 16px icons and GTK's close icon. Header buttons are libadwaita's 34px flat buttons.
 
 **Sidebar:**
 - GNOME Files-sized rows: 36px, 9px corners.
@@ -60,8 +65,8 @@ that the layout loads; bold text is then really bold.
 - The sidebar toggle slides it to the rail and back (250 ms, ease-out), as libadwaita's split view
   does. `Ctrl+Shift+B` (hide the sidebar entirely) stays instant.
 - The title is centred, bold and 11pt with no app icon, as in a GNOME header bar; search sits at
-  the bar's start, and a ☰ main menu at the header's end holds
-  Preferences (Settings), Command Palette, What's New and Keyboard Shortcuts. The footer keeps Add machine.
+  the bar's start, and a ☰ main menu at the header's end holds Command Palette, Preferences,
+  What's New and Keyboard Shortcuts. The footer keeps Add machine; the narrow rail shows ☰ there.
 
 **Content:**
 - A tab's only terminal fills the content area, like Ptyxis, with no card around it. Split panes get
@@ -75,9 +80,10 @@ and in the notification list, under Herdr's name and icon. Clicking one does wha
 own would (go to that agent). Errors stay on screen until dismissed, as GNOME does for critical
 notifications.
 
-**Dialogs:** Preferences (Herdr's Settings), Add a machine, the Go to… picker and Keyboard Shortcuts have libadwaita's round close
-button in place of Herdr's "Esc" label (Esc still closes them), bold titles and 11pt text. They're
-the theme's copies, opened by its buttons, the ☰ menu and the shortcuts (Ctrl+,, Ctrl+Shift+K, Ctrl+?).
+**Dialogs:** Preferences (Herdr's Settings), Add a machine, the Go to… picker and Keyboard
+Shortcuts have libadwaita's round close button in place of Herdr's "Esc" label (Esc still closes
+them), bold titles and 11pt text. They're the theme's copies, opened by its buttons, the ☰ menu and
+the shortcuts (Ctrl+,, Ctrl+Shift+K, Ctrl+?).
 
 ## Known limits
 
@@ -85,8 +91,8 @@ the theme's copies, opened by its buttons, the ☰ menu and the shortcuts (Ctrl+
   prompts (rename), the command palette (Ctrl+Shift+P), and Add a machine when opened from Settings
   or the welcome screen, and Settings when opened from the command palette. A layout can't redirect
   them to a copy.
-- **Menus and dialogs** keep Herdr's frame. They take the Adwaita popover colour and
-  text colours, but their corner radius and frame are drawn by Herdr itself.
+- **Menus and dialogs** keep Herdr's frame. They take the Adwaita popover colour and text colours,
+  but their corner radius and frame are drawn by Herdr itself.
 - **Window corners** stay square: the sidebar and header paint over a layout radius, and Herdr has
   no option for a transparent window. The GNOME Shell extension
   [Rounded Window Corners Reborn](https://extensions.gnome.org/extension/7048/rounded-window-corners-reborn/)
@@ -96,8 +102,8 @@ the theme's copies, opened by its buttons, the ☰ menu and the shortcuts (Ctrl+
   side of the button layout is used. A changed button layout applies when the window restarts.
 - **Notifications:** a notification's Copy button (shown when a remote machine needs a login)
   has no GNOME equivalent; the command is in the notification's text instead.
-- **Interface text** is 11pt in the parts this theme copies (sidebar, tabs, status bar, ☰ menu).
-  Herdr's own menus, picker, dialogs and the Files and Changes panels keep Herdr's 13px.
+- **Interface text** is 11pt in the parts this theme copies (sidebar, tabs, status bar, ☰ menu and
+  the four dialogs). Herdr's other menus and dialogs and the Files and Changes panels keep 13px.
 
 ## Updating
 
