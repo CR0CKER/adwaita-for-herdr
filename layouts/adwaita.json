@@ -11,6 +11,7 @@
   },
   "ui_font": "Adwaita Sans",
   "font": "Adwaita Mono",
+  "preview": "layouts/adwaita.svg",
   "children": [
     {
       "id": "sidebar",

@@ -8,20 +8,33 @@ window controls and Adwaita icons. It belongs with Adwaita for
 
 Built for **Herdr 0.1.18** on GNOME 49. Herdr updates itself often; see [Updating](#updating).
 
+![Adwaita for Herdr in light mode: a GNOME Files-style sidebar with Spaces and Agents, a centred bold title and a ☰ menu, a flat header with one tab and a round close button, and Claude Code running in the terminal](docs/screenshots/light.png)
+
 ## Requirements
 
-GNOME 49 with Adwaita Sans, Adwaita Mono and the Adwaita icon theme (Fedora 43 ships them), and
-`notify-send` (libnotify). `scripts/install.sh` needs `python3`. Regenerating the bold fonts
+- GNOME 49 with Adwaita Sans, Adwaita Mono and the Adwaita icon theme (Fedora 43 ships them).
+- **For the full native look, the GNOME Shell extension
+  [Rounded Window Corners Reborn](https://extensions.gnome.org/extension/7048/rounded-window-corners-reborn/).**
+  Herdr draws a square window and can't round it itself. Install the extension, and if you use its
+  allow-list mode, add Herdr's window (class `herdr-app`); a 15px radius matches libadwaita.
+- `notify-send` (libnotify) for GNOME notifications; without it, notifications stay in the window. `scripts/install.sh` needs `python3`. Regenerating the bold fonts
 (`scripts/fonts.py`) needs fontTools: `python3 -m venv .venv && .venv/bin/pip install fonttools`.
 
 ## Install
+
+Ask your agent in Herdr to add the layout, as with any layout from
+[herdr.dev/layouts](https://herdr.dev/layouts): it follows `RECIPE.md` and Herdr's own instructions
+(copy `layouts/`, `mods/` and `themes/`, merge `keys.json`, check each mod, switch to the layout).
+
+Or, from a clone of this repo:
 
 ```bash
 scripts/install.sh
 ```
 
-It copies the theme, layout and mods into `~/.config/herdr-app/`, sets the theme and fonts in
-`settings.json`, and switches the window to the **Adwaita** layout. Herdr applies it at once.
+It copies the themes, layout and mods into `~/.config/herdr-app/`, adds the layout's keys to
+`keys.json`, and switches the window to the **adwaita** layout. Herdr applies it at once. The layout
+carries its own theme and fonts, so your other layouts keep theirs.
 
 To undo: `scripts/install.sh --remove` (switches back to Herdr's own layout and removes the files and
 settings it added). If anything goes wrong, Herdr's `Ctrl+Alt+Shift+Esc` always returns to its default
@@ -75,7 +88,7 @@ that the layout loads; bold text is then really bold.
   and drops Herdr's "Ctrl+Shift+P commands" hint (☰ › Command Palette shows the shortcut).
 
 **Notifications** go to GNOME's notification system (`mods/adwaita-notify`, via `notify-send`)
-instead of Herdr's in-window pop-ups: an agent that finishes or needs you shows up as a GNOME banner
+instead of Herdr's in-window pop-ups (where `notify-send` is missing, they stay in the window): an agent that finishes or needs you shows up as a GNOME banner
 and in the notification list, under Herdr's name and icon. Clicking one does what clicking Herdr's
 own would (go to that agent). Errors stay on screen until dismissed, as GNOME does for critical
 notifications.
@@ -93,10 +106,8 @@ the shortcuts (Ctrl+,, Ctrl+Shift+K, Ctrl+?).
   them to a copy.
 - **Menus and dialogs** keep Herdr's frame. They take the Adwaita popover colour and text colours,
   but their corner radius and frame are drawn by Herdr itself.
-- **Window corners** stay square: the sidebar and header paint over a layout radius, and Herdr has
-  no option for a transparent window. The GNOME Shell extension
-  [Rounded Window Corners Reborn](https://extensions.gnome.org/extension/7048/rounded-window-corners-reborn/)
-  can round them: in allow-list mode, add the window class `herdr-app`; 15px matches libadwaita.
+- **Window corners** are square without the extension (see [Requirements](#requirements)): the
+  sidebar and header paint over a layout radius, and Herdr has no option for a transparent window.
 - **Git icons** (branch, compare) and a few others stay Herdr's: Adwaita has no counterpart.
 - **Window controls on the left** (a button layout like `close:`) aren't drawn; only the right-hand
   side of the button layout is used. A changed button layout applies when the window restarts.
