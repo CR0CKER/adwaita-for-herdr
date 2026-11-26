@@ -1,0 +1,10 @@
+{
+  "layout:adwaita": {
+    "ctrl-q": "app.quit",
+    "ctrl-,": "mod.open:adwaita-settings",
+    "ctrl-shift-k": "mod.open:adwaita-picker",
+    "ctrl-?": "mod.open:adwaita-help",
+    "ctrl-shift-/": "mod.open:adwaita-help",
+    "ctrl-shift-?": "mod.open:adwaita-help"
+  }
+}

@@ -1,10 +1,16 @@
 {
   "id": "root",
+  "type": "row",
   "cloned_from": {
     "name": "main",
     "version": "0.1.18"
   },
-  "type": "row",
+  "theme": {
+    "light": "adwaita-light",
+    "dark": "adwaita-dark"
+  },
+  "ui_font": "Adwaita Sans",
+  "font": "Adwaita Mono",
   "children": [
     {
       "id": "sidebar",

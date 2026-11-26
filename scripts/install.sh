@@ -2,7 +2,7 @@
 # Install Adwaita for Herdr into the Herdr app's config folder.
 # Herdr hot-reloads, so the running window follows within a second.
 #
-#   scripts/install.sh            # copy themes, layout and mods; set theme + fonts; switch layout
+#   scripts/install.sh            # copy themes, layout and mods; add keys; switch layout
 #   scripts/install.sh --remove   # remove our files and settings keys; switch back to "main"
 #
 # Copies, not symlinks: Herdr's file watcher doesn't follow symlinks, so a linked mod
@@ -24,7 +24,8 @@ items() {
   return 0
 }
 
-# Keys we set in settings.json. ui_font/font follow GNOME's interface and monospace fonts.
+# Keys older versions set in settings.json (the layout carries them now); only removed, and only
+# when they still hold our values.
 settings() {
   python3 -I - "$HOME_DIR/settings.json" "$1" <<'PY'
 import json, sys
@@ -45,27 +46,24 @@ import os; os.replace(path + ".tmp", path)
 PY
 }
 
-# Ctrl+Q quits, as in GNOME apps, and the picker/help keys open the theme's copies; only while
-# the Adwaita layout is shown. (Any edit makes
+# keys.json (this repo's): Ctrl+Q quits, as in GNOME apps, and the Preferences/picker/help keys open
+# the theme's copies; only while the Adwaita layout is shown. (Any edit makes
 # keys.json the person's own: Herdr stops adding new default shortcuts to it.)
 keys() {
-  python3 -I - "$HOME_DIR/keys.json" "$1" <<'PY'
+  python3 -I - "$HOME_DIR/keys.json" "$1" "$REPO/keys.json" <<'PY'
 import json, os, sys
-path, mode = sys.argv[1], sys.argv[2]
+path, mode, ours_path = sys.argv[1:4]
 try:
     with open(path) as f: k = json.load(f)
 except FileNotFoundError:
     k = {}
-sec = k.setdefault("layout:adwaita", {})
-ours = {"ctrl-q": "app.quit",
-        # the theme's copies of the picker and help dialogs (GNOME close button, not "Esc")
-        "ctrl-shift-k": "mod.open:adwaita-picker", "ctrl-,": "mod.open:adwaita-settings",
-        "ctrl-?": "mod.open:adwaita-help", "ctrl-shift-/": "mod.open:adwaita-help",
-        "ctrl-shift-?": "mod.open:adwaita-help"}
-if mode == "set": sec.update(ours)
-else:
-    for key in ours: sec.pop(key, None)
-    if not sec: k.pop("layout:adwaita")
+with open(ours_path) as f: ours = json.load(f)   # this repo's keys.json: {section: {key: action}}
+for section, keys in ours.items():
+    sec = k.setdefault(section, {})
+    for key, action in keys.items():
+        if mode == "set": sec[key] = action
+        elif sec.get(key) == action: del sec[key]
+    if not sec: k.pop(section)
 with open(path + ".tmp", "w") as f:
     json.dump(k, f, indent=2); f.write("\n")
 os.replace(path + ".tmp", path)
@@ -89,7 +87,8 @@ items | while read -r rel; do
   rm -f -- "$dest"/gpui-kit.d.ts "$dest"/herdr.d.ts 2>/dev/null || true
   echo "copied $rel"
 done
-settings set
+# The layout carries its theme and fonts; older installs set them in settings.json: remove those.
+settings unset
 keys set
 command -v herdr-app >/dev/null && herdr-app do layout.switch '{"name":"adwaita"}' >/dev/null 2>&1 || true
 sleep 1
