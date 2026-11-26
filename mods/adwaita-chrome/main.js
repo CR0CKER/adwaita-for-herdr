@@ -15,12 +15,31 @@ function find(node, id) {
 const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
 // To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
-function toggleSidebar() {
+// libadwaita's split view slides its sidebar (250 ms, ease-out cubic). Herdr can't animate a
+// layout node, so step its width each frame; the terminals reflow as it moves.
+let sliding = null;
+function slideSidebar(cx, to) {
+  const from = find(layout(), "sidebar")?.size?.px ?? to;
+  const token = sliding = {};
+  if (!cx?.spawn || from === to) { sliding = null; run("layout.resize", { id: "sidebar", px: to }); return; }
+  const start = Date.now();
+  cx.spawn(async (acx) => {
+    for (;;) {
+      if (sliding !== token) return;  // a newer toggle took over
+      const k = Math.min(1, (Date.now() - start) / 250);
+      run("layout.resize", { id: "sidebar", px: Math.round(from + (to - from) * (1 - (1 - k) ** 3)) });
+      if (k >= 1) { sliding = null; return; }
+      await acx.sleep(16);
+    }
+  });
+}
+
+function toggleSidebar(_e, cx) {
   const width = find(layout(), "sidebar")?.size?.px;
-  if (!narrow()) setShared("sidebar.width", width);
+  if (!narrow() && !sliding) setShared("sidebar.width", width);  // not a mid-slide width
   // Mods edited before the rail went by width still read the flag.
   setShared("sidebar.collapsed", !narrow());
-  run("layout.resize", { id: "sidebar", px: narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44 });
+  slideSidebar(cx, narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44);
 }
 
 export default class WorkspaceChrome extends View {

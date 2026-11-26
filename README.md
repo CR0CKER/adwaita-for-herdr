@@ -31,7 +31,9 @@ layout.
 - Terminal colours from Ptyxis' default "GNOME" palette, so Herdr's terminals match Ptyxis.
 - The window follows the system's light or dark style.
 
-**Fonts:** Adwaita Sans for the interface, Adwaita Mono for terminals.
+**Fonts:** Adwaita Sans for the interface, Adwaita Mono for terminals. Herdr draws only the variable
+Adwaita Sans' regular weight, so `scripts/fonts.py` makes static SemiBold and Bold copies (SIL OFL)
+that the layout loads; bold text is then really bold.
 
 **Header bars:**
 - 47px, as libadwaita's. The content-side header is flat, in the terminal's own colour, with no line
@@ -45,8 +47,12 @@ layout.
 - GNOME Files-sized rows: 36px, 9px corners.
 - Adwaita symbolic icons in place of Herdr's for search, the sidebar toggle, settings, add, folders,
   computers and the rest that have an Adwaita counterpart.
-- No lines between sections or above the footer; the sidebar meets the content with libadwaita's
-  sidebar shade.
+- GNOME Files' separator between Spaces and Agents; no other lines. The sidebar meets the content
+  with libadwaita's sidebar shade.
+- The sidebar toggle slides it to the rail and back (250 ms, ease-out), as libadwaita's split view
+  does. `Ctrl+Shift+B` (hide the sidebar entirely) stays instant.
+- The title is bold, as in a GNOME header bar, and a ☰ main menu at the header's end holds
+  Preferences (Settings), Command Palette, What's New and Help. The footer keeps Add machine.
 
 **Content:**
 - A tab's only terminal fills the content area, like Ptyxis, with no card around it. Split panes get
