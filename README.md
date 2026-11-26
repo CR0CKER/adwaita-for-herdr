@@ -40,7 +40,8 @@ that the layout loads; bold text is then really bold.
   below it.
 - Window controls follow GNOME's button layout (`org.gnome.desktop.wm.preferences button-layout`):
   libadwaita's round 24px buttons with GTK's own icons. With GNOME's default only a close button shows.
-- Tabs are flat, like libadwaita's tab bar: the selected tab filled lightly, 9px corners. Header
+- Tabs are flat, like libadwaita's tab bar: titles at 11pt, the selected tab filled lightly, 9px
+  corners, 16px icons and GTK's close icon. Header
   buttons are libadwaita's 34px flat buttons.
 
 **Sidebar:**
