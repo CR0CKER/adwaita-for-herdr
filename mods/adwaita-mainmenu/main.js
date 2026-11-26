@@ -1,0 +1,47 @@
+// The ☰ main menu at the end of the sidebar's header bar, as GNOME apps have it: no icons,
+// 30px rows with 6px corners in a popover (libadwaita popover.menu), a separator between
+// sections, shortcuts dimmed on the right.
+
+import { div } from "gpui-kit";
+import { View } from "gpui-kit";
+import { h_flex, v_flex } from "gpui-base";
+import { theme, run, closeOverlay, props, updates, keys, window } from "herdr";
+
+// The same shortcut text the shipped menus show (Ctrl+Shift+P).
+function shortcut(action) {
+  const k = keys().find(b => b.section === "global" && b.action === action);
+  if (!k?.keys.trim()) return "";
+  const names = { ctrl: "Ctrl", alt: "Alt", shift: "Shift", cmd: "Super", fn: "Fn" };
+  const alias = { secondary: "ctrl", super: "cmd", win: "cmd" };
+  return k.keys.trim().split(/\s+/).map(stroke => {
+    const parts = stroke.split("-");
+    let key = parts.pop();
+    if (key === "") { key = "-"; parts.pop(); }
+    const held = new Set(parts.map(m => alias[m.toLowerCase()] ?? m.toLowerCase()));
+    if (/^[A-Z]$/.test(key)) held.add("shift");
+    const label = key.length === 1 ? key.toUpperCase() : key[0].toUpperCase() + key.slice(1).toLowerCase();
+    return [...Object.keys(names).filter(m => held.has(m)).map(m => names[m]), label].join("+");
+  }).join(" ");
+}
+
+export const SECTIONS = [
+  [["palette", "Command Palette", "app.palette"]],
+  [["settings", "Preferences", "app.settings"], ["whats-new", "What's New", "app.whats_new"], ["help", "Help", "app.help"]],
+];
+export const HEIGHT = 6 * 2 + SECTIONS.flat().length * 30 + (SECTIONS.length - 1) * 13;
+
+export default class MainMenu extends View {
+  render() {
+    const t = theme();
+    const ready = Boolean(updates()?.app?.ready);
+    const row = ([id, label, action]) => h_flex().id(`menu-${id}`).h(30).px(12).gap(12).rounded(6).items_center().flex_none()
+      .text_color(t.foreground).hover(s => s.bg(t.foreground + "12")).active(s => s.bg(t.foreground + "29"))
+      .on_click(() => { closeOverlay(props()?.overlay); run(action); })
+      .child(div().flex_1().child(label))
+      .when(id === "settings" && ready, el => el.child(div().size(6).rounded_full().bg(t.accent)))
+      .child(div().text_color(t.dim).child(shortcut(action)));
+    const separator = (i) => div().id(`menu-sep-${i}`).flex_none().h(1).mx(0).my(6).bg(t.foreground + "26");
+    return v_flex().id("main-menu").w_full().h(HEIGHT).p(6).bg(t.popover).text_size(13)
+      .children(SECTIONS.flatMap((s, i) => i ? [separator(i), ...s.map(row)] : s.map(row)));
+  }
+}
