@@ -39,32 +39,39 @@ function label(tab, lead) {
 
 // The sidebar toggle lives here, at the start of the content header bar, as in libadwaita split
 // views (Files, Text Editor); same slide as adwaita-chrome's and adwaita-agents' copies.
-const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+// Sidebar toggle, as libadwaita's split views: the sidebar slides out completely (then hides)
+// and back in, 250 ms ease-out cubic. Herdr can't animate a layout node, so the width is
+// stepped every frame; the terminals reflow as it moves. A toggle mid-slide reverses it, and an
+// in-between width is never saved as the sidebar's width.
 let sliding = null;
-function slideSidebar(cx, to) {
-  const from = find(layout(), "sidebar")?.size?.px ?? to;
-  const token = sliding = {};
-  if (!cx?.spawn || from === to) { sliding = null; run("layout.resize", { id: "sidebar", px: to }); return; }
+const fullWidth = () => shared("sidebar.width") ?? 268;
+function slideSidebar(cx, from, to, done) {
+  const token = sliding = { to };
+  if (!cx?.spawn) { run("layout.resize", { id: "sidebar", px: to }); sliding = null; done?.(); return; }
   const start = Date.now();
   cx.spawn(async (acx) => {
     for (;;) {
       if (sliding !== token) return;  // a newer toggle took over
       const k = Math.min(1, (Date.now() - start) / 250);
       run("layout.resize", { id: "sidebar", px: Math.round(from + (to - from) * (1 - (1 - k) ** 3)) });
-      if (k >= 1) { sliding = null; return; }
+      if (k >= 1) { sliding = null; done?.(); return; }
       await acx.sleep(16);
     }
   });
 }
-
 function toggleSidebar(_e, cx) {
-  // A sidebar hidden entirely (Herdr's layout.toggle) comes back as it was, wide or the rail.
-  if (find(layout(), "sidebar")?.hidden) { run("layout.show", { id: "sidebar" }); return; }
-  const width = find(layout(), "sidebar")?.size?.px;
-  if (!narrow() && !sliding) setShared("sidebar.width", width);  // not a mid-slide width
-  // Mods edited before the rail went by width still read the flag.
-  setShared("sidebar.collapsed", !narrow());
-  slideSidebar(cx, narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44);
+  const node = find(layout(), "sidebar");
+  const width = node?.size?.px ?? fullWidth();
+  if (node?.hidden || sliding?.to === 0) {
+    // Show: from nothing (or from where a hide was) to the remembered width.
+    if (node?.hidden) { run("layout.resize", { id: "sidebar", px: 0 }); run("layout.show", { id: "sidebar" }); }
+    slideSidebar(cx, node?.hidden ? 0 : width, fullWidth());
+  } else {
+    if (!sliding && width >= 160) setShared("sidebar.width", width);  // not a mid-slide width
+    // Hide: slide to nothing, then hide the node and give it its width back for any other show.
+    slideSidebar(cx, width, 0, () => { run("layout.hide", { id: "sidebar" }); run("layout.resize", { id: "sidebar", px: fullWidth() }); });
+  }
+  setShared("sidebar.collapsed", false);
 }
 
 export default class Tabs extends View {

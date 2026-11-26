@@ -95,8 +95,11 @@ that command.
   surface is opaque unless `window_blur`. Rounded Window Corners Reborn does it instead (allow list:
   `herdr-app`).
 - **Sidebar animation:** layout nodes can't transition. The toggle steps `layout.resize` every
-  16 ms for 250 ms (ease-out cubic) from a `cx.spawn` task; a token stops an older slide, and a
-  mid-slide width is never saved as `sidebar.width`. Each step resizes the terminals; on an M1 it looked
+  16 ms for 250 ms (ease-out cubic) from a `cx.spawn` task, down to 0 and then `layout.hide`
+  (GNOME-style full hide; the layout's sidebar `min` is 0), or `layout.show` at 0 and up to
+  `sidebar.width`. A token stops an older slide (a toggle mid-hide reverses it), and a mid-slide
+  width is never saved. The same code is in adwaita-tabs (the button and keys), adwaita-chrome and
+  adwaita-agents (macOS only). Each step resizes the terminals; on an M1 it looked
   smooth.
 - **Popups need a click to anchor:** `mod.open` of a `kind: "popup"` from the command line shows
   nothing (the ☰ menu); dialogs (`kind: "dialog"`) open fine that way, so test those with

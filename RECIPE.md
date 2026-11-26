@@ -18,7 +18,7 @@ close buttons in dialogs, and notifications through GNOME's notification system.
   - A 1px line (text colour at 15%, 8px from the sides, 6px above and below), then "Agents" with
     its rows, 36px.
   - Footer, 48px: "+ Add machine". No lines anywhere else.
-  - Narrow rail (44px, from the sidebar toggle): search, a +, then 32px cells (9px corners): each
+  - Narrow rail (dragging the sidebar's edge below 160px; the toggle hides the sidebar instead): search, a +, then 32px cells (9px corners): each
     space's 20px letter tile, the separator, each agent's 18px program icon; a 10px status dot on
     the corner (blocked yellow, done green; a 10px spinner while an agent works), names as
     tooltips; ☰ in the footer; everything centred.
@@ -45,9 +45,10 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 - **☰ main menu:** a 300px popover, rows 30px with 6px corners, no icons: Command Palette |
   Preferences, What's New, Keyboard Shortcuts, each with its shortcut dimmed on the right. A dot on
   ☰ (and Preferences) when an update is ready.
-- **Sidebar toggle:** slides the sidebar to the rail and back over 250ms (ease-out cubic). Ctrl+Shift+B
-  and F9 do the same (`adwaita-tabs.sidebar`, received with `nextCommand()`); a sidebar hidden
-  entirely is shown again first.
+- **Sidebar toggle** (start of the content header): slides the sidebar out to 0px over 250ms
+  (ease-out cubic), then hides the node; again, shows it at 0px and slides to its remembered width
+  (`sidebar.width`, default 268). Ctrl+Shift+B and F9 do the same (`adwaita-tabs.sidebar`, received
+  with `nextCommand()`). The layout's sidebar `min` is 0 so it can slide all the way.
 - **Dialogs** Preferences (titled so, Herdr's Settings), Go to…, Keyboard Shortcuts (Herdr's
   Keybinds) and Add a machine have a 24px round close button at the top right instead of an "Esc"
   label, bold titles; Esc still closes them.
