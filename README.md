@@ -51,7 +51,8 @@ that the layout loads; bold text is then really bold.
   with libadwaita's sidebar shade.
 - The sidebar toggle slides it to the rail and back (250 ms, ease-out), as libadwaita's split view
   does. `Ctrl+Shift+B` (hide the sidebar entirely) stays instant.
-- The title is bold, as in a GNOME header bar, and a ☰ main menu at the header's end holds
+- The title is centred, bold and 11pt with no app icon, as in a GNOME header bar; search sits at
+  the bar's start, and a ☰ main menu at the header's end holds
   Preferences (Settings), Command Palette, What's New and Help. The footer keeps Add machine.
 
 **Content:**

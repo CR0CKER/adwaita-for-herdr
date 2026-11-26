@@ -65,15 +65,22 @@ export default class WorkspaceChrome extends View {
           .when(Boolean(updates().app.ready), el => el.child(ready.absolute().top(5).right(6)))))
         .child(row("machine", "plus", "Add machine", true, () => run("mod.open", { name: "machine-add" })));
     }
-    return h_flex().size_full().bg(t.chrome).pl(collapsed ? 6 : 14).pr(6).gap(4).items_center().text_size(13.5)
-      .when(window()?.platform === "macos" && !window()?.fullscreen && !collapsed, el => el.pl(76))
-      .when(!collapsed, el => el.child(h_flex().flex_1().gap(8).items_center().child(image("frame/welcome/herdr.png").size(20).rounded(5)).child(div().font_bold().text_color(t.foreground).child("Herdr"))))
-      .when(!collapsed, el => el.child(this.button("search", svg("mods/adwaita-chrome/search.svg").size(16), () => run("mod.open", { name: "picker" }))))
+    const mac = window()?.platform === "macos";
+    const menu = this.button("main-menu", h_flex().relative().child(svg("mods/adwaita-chrome/open-menu.svg").size(16))
+        .when(Boolean(updates().app.ready), b => b.child(div().absolute().top(-2).right(-3).size(6).rounded_full().bg(t.accent))),
+      () => openOverlay({ mod: "adwaita-mainmenu", kind: "popup", width: 240, height: 145 }));
+    // An AdwHeaderBar: buttons at the ends, 6px from the edges; the title bold at the interface
+    // size (11pt = 14.67px), centred on the whole bar, no app icon.
+    return h_flex().relative().size_full().bg(t.chrome).px(6).gap(6).items_center()
+      .when(mac && !window()?.fullscreen && !collapsed, el => el.pl(76))
+      .when(collapsed, el => el.justify_center())
+      .when(!collapsed, el => el
+        .child(div().absolute().left(0).right(0).top(0).bottom(0).flex().items_center().justify_center()
+          .child(div().max_w(140).truncate().font_bold().text_size(14.67).text_color(t.foreground).child("Herdr")))
+        .child(this.button("search", svg("mods/adwaita-chrome/search.svg").size(16), () => run("mod.open", { name: "picker" })))
+        .child(div().flex_1()))
       // On the macOS rail the traffic lights fill the row; the agents list's » unfolds it.
-      .when(!(collapsed && window()?.platform === "macos"), el => el.child(this.button("sidebar-toggle", svg("mods/adwaita-chrome/sidebar.svg").size(16), toggleSidebar)))
-      // GNOME's ☰ main menu at the end of the sidebar's header bar.
-      .when(!collapsed, el => el.child(this.button("main-menu", h_flex().relative().child(svg("mods/adwaita-chrome/open-menu.svg").size(16))
-          .when(Boolean(updates().app.ready), b => b.child(div().absolute().top(-2).right(-3).size(6).rounded_full().bg(t.accent))),
-        () => openOverlay({ mod: "adwaita-mainmenu", kind: "popup", width: 240, height: 145 }))));
+      .when(!(collapsed && mac), el => el.child(this.button("sidebar-toggle", svg("mods/adwaita-chrome/sidebar.svg").size(16), toggleSidebar)))
+      .when(!collapsed, el => el.child(menu));
   }
 }
