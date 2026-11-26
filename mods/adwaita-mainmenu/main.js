@@ -26,20 +26,22 @@ function shortcut(action) {
 
 export const SECTIONS = [
   [["palette", "Command Palette", "app.palette"]],
-  [["settings", "Preferences", "app.settings"], ["whats-new", "What's New", "app.whats_new"], ["help", "Help", "app.help"]],
+  [["settings", "Preferences", "app.settings"], ["whats-new", "What's New", "app.whats_new"], ["help", "Keyboard Shortcuts", "mod.open", { name: "adwaita-help" }, "app.help"]],
 ];
 export const HEIGHT = 6 * 2 + SECTIONS.flat().length * 30 + (SECTIONS.length - 1) * 13;
 
+// Rows: [id, label, command, args?, shortcut-of?]: Help opens our copy of the help dialog, and
+// shows app.help's shortcut, which keys.json's layout:adwaita section points at the copy.
 export default class MainMenu extends View {
   render() {
     const t = theme();
     const ready = Boolean(updates()?.app?.ready);
-    const row = ([id, label, action]) => h_flex().id(`menu-${id}`).h(30).px(12).gap(12).rounded(6).items_center().flex_none()
+    const row = ([id, label, action, args, keyOf]) => h_flex().id(`menu-${id}`).h(30).px(12).gap(12).rounded(6).items_center().flex_none()
       .text_color(t.foreground).hover(s => s.bg(t.foreground + "12")).active(s => s.bg(t.foreground + "29"))
-      .on_click(() => { closeOverlay(props()?.overlay); run(action); })
+      .on_click(() => { closeOverlay(props()?.overlay); run(action, args ?? {}); })
       .child(div().flex_1().child(label))
       .when(id === "settings" && ready, el => el.child(div().size(6).rounded_full().bg(t.accent)))
-      .child(div().text_color(t.dim).child(shortcut(action)));
+      .child(div().text_color(t.dim).child(shortcut(keyOf ?? action)));
     const separator = (i) => div().id(`menu-sep-${i}`).flex_none().h(1).mx(0).my(6).bg(t.foreground + "26");
     return v_flex().id("main-menu").w_full().h(HEIGHT).p(6).bg(t.popover).text_size(14.67)
       .children(SECTIONS.flatMap((s, i) => i ? [separator(i), ...s.map(row)] : s.map(row)));

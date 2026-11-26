@@ -45,7 +45,8 @@ import os; os.replace(path + ".tmp", path)
 PY
 }
 
-# Ctrl+Q quits, as in GNOME apps; only while the Adwaita layout is shown. (Any edit makes
+# Ctrl+Q quits, as in GNOME apps, and the picker/help keys open the theme's copies; only while
+# the Adwaita layout is shown. (Any edit makes
 # keys.json the person's own: Herdr stops adding new default shortcuts to it.)
 keys() {
   python3 -I - "$HOME_DIR/keys.json" "$1" <<'PY'
@@ -56,9 +57,14 @@ try:
 except FileNotFoundError:
     k = {}
 sec = k.setdefault("layout:adwaita", {})
-if mode == "set": sec["ctrl-q"] = "app.quit"
+ours = {"ctrl-q": "app.quit",
+        # the theme's copies of the picker and help dialogs (GNOME close button, not "Esc")
+        "ctrl-shift-k": "mod.open:adwaita-picker",
+        "ctrl-?": "mod.open:adwaita-help", "ctrl-shift-/": "mod.open:adwaita-help",
+        "ctrl-shift-?": "mod.open:adwaita-help"}
+if mode == "set": sec.update(ours)
 else:
-    sec.pop("ctrl-q", None)
+    for key in ours: sec.pop(key, None)
     if not sec: k.pop("layout:adwaita")
 with open(path + ".tmp", "w") as f:
     json.dump(k, f, indent=2); f.write("\n")

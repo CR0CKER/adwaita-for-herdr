@@ -68,7 +68,7 @@ export default class WorkspaceChrome extends View {
         .when(collapsed, el => el.p(0).items_center())
         // The rail: just the ☰ main menu (Preferences is in it); the header has no room for it.
         .when(collapsed, el => el.justify_center().child(this.menuButton()))
-        .when(!collapsed, el => el.child(row("machine", "plus", "Add machine", true, () => run("mod.open", { name: "machine-add" }))));
+        .when(!collapsed, el => el.child(row("machine", "plus", "Add machine", true, () => run("mod.open", { name: "adwaita-machine-add" }))));
     }
     const mac = window()?.platform === "macos";
     const menu = this.menuButton();
@@ -80,7 +80,7 @@ export default class WorkspaceChrome extends View {
       .when(!collapsed, el => el
         .child(div().absolute().left(0).right(0).top(0).bottom(0).flex().items_center().justify_center()
           .child(div().max_w(140).truncate().font_bold().text_size(14.67).text_color(t.foreground).child("Herdr")))
-        .child(this.button("search", svg("mods/adwaita-chrome/search.svg").size(16), () => run("mod.open", { name: "picker" })))
+        .child(this.button("search", svg("mods/adwaita-chrome/search.svg").size(16), () => run("mod.open", { name: "adwaita-picker" })))
         .child(div().flex_1()))
       // On the macOS rail the traffic lights fill the row; the agents list's » unfolds it.
       .when(!(collapsed && mac), el => el.child(this.button("sidebar-toggle", svg("mods/adwaita-chrome/sidebar.svg").size(16), toggleSidebar)))
