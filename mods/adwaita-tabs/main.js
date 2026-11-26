@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, layout, settings, exec, checking } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, exec, checking } from "herdr";
 
 // GNOME's button layout ("appmenu:close"): the window controls after the colon, in order.
 const CONTROLS = new Set(["minimize", "maximize", "close"]);
@@ -35,6 +35,34 @@ function label(tab, lead) {
   const path = /^[~/]|^[A-Za-z]:\\/.test((lead.title ?? "").replace(/^[^\p{L}\p{N}~/]+/u, ""));
   const telling = live && live !== lead.terminal && live !== prog && !path && !live.includes("@") && live.toLowerCase() !== lead.program.key;
   return (tab.name === prog || !tab.named) && telling ? live : base;
+}
+
+// The sidebar toggle lives here, at the start of the content header bar, as in libadwaita split
+// views (Files, Text Editor); same slide as adwaita-chrome's and adwaita-agents' copies.
+const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+let sliding = null;
+function slideSidebar(cx, to) {
+  const from = find(layout(), "sidebar")?.size?.px ?? to;
+  const token = sliding = {};
+  if (!cx?.spawn || from === to) { sliding = null; run("layout.resize", { id: "sidebar", px: to }); return; }
+  const start = Date.now();
+  cx.spawn(async (acx) => {
+    for (;;) {
+      if (sliding !== token) return;  // a newer toggle took over
+      const k = Math.min(1, (Date.now() - start) / 250);
+      run("layout.resize", { id: "sidebar", px: Math.round(from + (to - from) * (1 - (1 - k) ** 3)) });
+      if (k >= 1) { sliding = null; return; }
+      await acx.sleep(16);
+    }
+  });
+}
+
+function toggleSidebar(_e, cx) {
+  const width = find(layout(), "sidebar")?.size?.px;
+  if (!narrow() && !sliding) setShared("sidebar.width", width);  // not a mid-slide width
+  // Mods edited before the rail went by width still read the flag.
+  setShared("sidebar.collapsed", !narrow());
+  slideSidebar(cx, narrow() ? (shared("sidebar.width") ?? 268) : window()?.platform === "macos" ? 76 : 44);
 }
 
 export default class Tabs extends View {
@@ -171,6 +199,7 @@ export default class Tabs extends View {
     };
     // The content-side header bar is flat: the terminal's own colour, no line below.
     return h_flex().size_full().min_w(0).px(6).pl(lightsPadding).gap(3).items_center().bg(t.background)
+      .when(w?.platform !== "macos", el => el.child(button("sidebar-toggle", svg("mods/adwaita-chrome/sidebar.svg").size(16), toggleSidebar)))
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)

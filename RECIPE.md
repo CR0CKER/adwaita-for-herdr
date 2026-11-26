@@ -12,18 +12,18 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 - **Window:** follows the system's light or dark style. Square corners; the GNOME Shell extension
   Rounded Window Corners Reborn rounds them (15px).
 - **Sidebar (left, 268px, `#2e2e32` dark / `#ebebed` light):**
-  - Header bar, 47px: search button at the start; **"Herdr" centred, bold, 14.67px**; sidebar toggle
-    and ☰ at the end. Buttons are 34px flat squares with 9px corners, Adwaita symbolic icons at 16px.
+  - Header bar, 47px: search button at the start; **"Herdr" centred, bold, 14.67px**; ☰ at the end. Buttons are 34px flat squares with 9px corners, Adwaita symbolic icons at 16px.
   - "Spaces" heading (dim, 12.98px) with a +; space rows 36px tall, 9px corners, a coloured
     18px letter tile, the name at 14.67px; the selected row filled with the text colour at 10%.
   - A 1px line (text colour at 15%, 8px from the sides, 6px above and below), then "Agents" with
     its rows, 36px.
   - Footer, 48px: "+ Add machine". No lines anywhere else.
-  - Narrow rail (44px, from the sidebar toggle): the toggle, a + and numbered space cells, ☰ in the
+  - Narrow rail (44px, from the sidebar toggle): search, a + and numbered space cells, ☰ in the
     footer; everything centred.
 - **The sidebar meets the content** with libadwaita's sidebar shade (`#1d1d22` dark), not a light
   line.
-- **Content header, 47px, flat in the terminal's own colour, no line below:** tabs as AdwTabBar
+- **Content header, 47px, flat in the terminal's own colour, no line below:** the sidebar toggle
+  first (libadwaita puts it at the content header's start; macOS keeps it in the sidebar), then tabs as AdwTabBar
   tabs (34px, 9px corners, title 14.67px, 16px program icon, GTK close icon on the selected tab; the
   selected tab filled at 10%), a 34px tab-new button, then the window controls from GNOME's
   `button-layout` (right side only): 24px circles at 10% with GTK's `window-*-symbolic` icons; with

@@ -82,8 +82,11 @@ export default class WorkspaceChrome extends View {
           .child(div().max_w(140).truncate().font_bold().text_size(14.67).text_color(t.foreground).child("Herdr")))
         .child(this.button("search", svg("mods/adwaita-chrome/search.svg").size(16), () => run("mod.open", { name: "adwaita-picker" })))
         .child(div().flex_1()))
-      // On the macOS rail the traffic lights fill the row; the agents list's » unfolds it.
-      .when(!(collapsed && mac), el => el.child(this.button("sidebar-toggle", svg("mods/adwaita-chrome/sidebar.svg").size(16), toggleSidebar)))
+      // The sidebar toggle is at the start of the content header (adwaita-tabs), as in libadwaita;
+      // macOS keeps it here, beside the traffic lights (on its rail the agents list's » unfolds it).
+      .when(mac && !collapsed, el => el.child(this.button("sidebar-toggle", svg("mods/adwaita-chrome/sidebar.svg").size(16), toggleSidebar)))
+      // The rail's header: search.
+      .when(collapsed && !mac, el => el.child(this.button("search", svg("mods/adwaita-chrome/search.svg").size(16), () => run("mod.open", { name: "adwaita-picker" }))))
       .when(!collapsed, el => el.child(menu));
   }
 }

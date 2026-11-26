@@ -76,11 +76,13 @@ that the layout loads; bold text is then really bold.
   computers and the rest that have an Adwaita counterpart.
 - GNOME Files' separator between Spaces and Agents; no other lines. The sidebar meets the content
   with libadwaita's sidebar shade.
-- The sidebar toggle slides it to the rail and back (250 ms, ease-out), as libadwaita's split view
-  does. `Ctrl+Shift+B` (hide the sidebar entirely) stays instant.
+- The sidebar toggle sits at the start of the content header bar, as in libadwaita's split views
+  (Files, Text Editor), and slides the sidebar to the rail and back (250 ms, ease-out). `Ctrl+Shift+B`
+  (hide the sidebar entirely) stays instant.
 - The title is centred, bold and 11pt with no app icon, as in a GNOME header bar; search sits at
   the bar's start, and a ☰ main menu at the header's end holds Command Palette, Preferences,
-  What's New and Keyboard Shortcuts. The footer keeps Add machine; the narrow rail shows ☰ there.
+  What's New and Keyboard Shortcuts. The footer keeps Add machine; the narrow rail shows search at
+  the top and ☰ at the bottom.
 
 **Content:**
 - A tab's only terminal fills the content area, like Ptyxis, with no card around it. Split panes get
