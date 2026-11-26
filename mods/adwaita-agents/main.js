@@ -37,6 +37,8 @@ function slideSidebar(cx, to) {
 }
 
 function toggleSidebar(_e, cx) {
+  // A sidebar hidden entirely (Herdr's layout.toggle) comes back as it was, wide or the rail.
+  if (find(layout(), "sidebar")?.hidden) { run("layout.show", { id: "sidebar" }); return; }
   const width = find(layout(), "sidebar")?.size?.px;
   if (!narrow() && !sliding) setShared("sidebar.width", width);  // not a mid-slide width
   // Mods edited before the rail went by width still read the flag.

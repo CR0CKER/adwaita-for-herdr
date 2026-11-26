@@ -45,7 +45,9 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 - **☰ main menu:** a 300px popover, rows 30px with 6px corners, no icons: Command Palette |
   Preferences, What's New, Keyboard Shortcuts, each with its shortcut dimmed on the right. A dot on
   ☰ (and Preferences) when an update is ready.
-- **Sidebar toggle:** slides the sidebar to the rail and back over 250ms (ease-out cubic).
+- **Sidebar toggle:** slides the sidebar to the rail and back over 250ms (ease-out cubic). Ctrl+Shift+B
+  and F9 do the same (`adwaita-tabs.sidebar`, received with `nextCommand()`); a sidebar hidden
+  entirely is shown again first.
 - **Dialogs** Preferences (titled so, Herdr's Settings), Go to…, Keyboard Shortcuts (Herdr's
   Keybinds) and Add a machine have a 24px round close button at the top right instead of an "Esc"
   label, bold titles; Esc still closes them.
@@ -53,7 +55,7 @@ close buttons in dialogs, and notifications through GNOME's notification system.
   action (go to the agent) and GNOME raises the window. Errors are critical (stay until dismissed).
   Without `notify-send` they stay in-window toasts.
 - **Keys (this layout only):** Ctrl+Q quits the window (agents keep running), Ctrl+, Preferences,
-  Ctrl+Shift+K Go to…, Ctrl+? Keyboard Shortcuts.
+  Ctrl+Shift+K Go to…, Ctrl+? Keyboard Shortcuts, Ctrl+Shift+B and F9 the sidebar slide.
 
 ## Built from
 

@@ -77,8 +77,9 @@ that the layout loads; bold text is then really bold.
 - GNOME Files' separator between Spaces and Agents; no other lines. The sidebar meets the content
   with libadwaita's sidebar shade.
 - The sidebar toggle sits at the start of the content header bar, as in libadwaita's split views
-  (Files, Text Editor), and slides the sidebar to the rail and back (250 ms, ease-out). `Ctrl+Shift+B`
-  (hide the sidebar entirely) stays instant.
+  (Files, Text Editor), and slides the sidebar to the rail and back (250 ms, ease-out).
+  `Ctrl+Shift+B` and F9 (GNOME's sidebar key) do the same, instead of Herdr's hide-entirely; a
+  sidebar that was hidden anyway comes back from the button or the keys.
 - The title is centred, bold and 11pt with no app icon, as in a GNOME header bar; search sits at
   the bar's start, and a ☰ main menu at the header's end holds Command Palette, Preferences,
   What's New and Keyboard Shortcuts. The footer keeps Add machine; the narrow rail shows search at

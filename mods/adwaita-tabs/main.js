@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, exec, checking } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, exec, checking, nextCommand } from "herdr";
 
 // GNOME's button layout ("appmenu:close"): the window controls after the colon, in order.
 const CONTROLS = new Set(["minimize", "maximize", "close"]);
@@ -58,6 +58,8 @@ function slideSidebar(cx, to) {
 }
 
 function toggleSidebar(_e, cx) {
+  // A sidebar hidden entirely (Herdr's layout.toggle) comes back as it was, wide or the rail.
+  if (find(layout(), "sidebar")?.hidden) { run("layout.show", { id: "sidebar" }); return; }
   const width = find(layout(), "sidebar")?.size?.px;
   if (!narrow() && !sliding) setShared("sidebar.width", width);  // not a mid-slide width
   // Mods edited before the rail went by width still read the flag.
@@ -67,6 +69,9 @@ function toggleSidebar(_e, cx) {
 
 export default class Tabs extends View {
   init(_props, cx) {
+    // keys.json's layout:Adwaita sends "adwaita-tabs.sidebar" (Ctrl+Shift+B, F9): the same
+    // toggle as the button, not Herdr's hide-entirely.
+    if (!checking()) cx.spawn(async (acx) => { for (;;) { if (await nextCommand() === "sidebar") toggleSidebar(null, acx); } });
     this.controls = ["close"];
     if (!checking()) {
       exec("gsettings", ["get", "org.gnome.desktop.wm.preferences", "button-layout"])
