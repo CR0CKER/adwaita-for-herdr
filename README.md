@@ -42,7 +42,8 @@ layout.
 
 ## What changes
 
-**Colours** (`themes/adwaita-light.json`, `themes/adwaita-dark.json`, made by `scripts/palette.py`):
+**Colours** (`themes/Adwaita-Light.json`, `themes/Adwaita-Dark.json`, shown as "Adwaita Light/Dark", made by
+`scripts/palette.py`):
 - libadwaita 49's surfaces, text, borders and state colours, flattened to plain colours: the sidebar
   and its header in the sidebar colour, the content in the view colour.
 - The **yellow** GNOME accent, with libadwaita's lighter standalone accent for text and focus.
