@@ -424,6 +424,9 @@ export default class Agents extends View {
       .min_h(0)
       .bg(t.chrome)
       .text_size(13)
+      // GNOME Files' section separator (libadwaita .navigation-sidebar > separator): 1px of the
+      // text colour at 15%, 6px around it, flush with the rows' edges.
+      .child(div().flex_none().h(1).mx(8).my(6).bg(t.foreground + "26"))
       .when(!collapsed, (el) =>
         el.child(
           h_flex()
