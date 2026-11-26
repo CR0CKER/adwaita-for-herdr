@@ -64,7 +64,7 @@ export default class WorkspaceChrome extends View {
         .text_color(dim ? t.dim : t.muted).hover(s => s.bg(t.hover).text_color(t.foreground)).cursor_pointer()
         .on_click(action).child(svg(`mods/adwaita-chrome/${icon}.svg`).size(16))
         .when(!collapsed, el => el.child(label));
-      return v_flex().size_full().bg(t.chrome).px(8).pt(4).pb(8).text_size(13)
+      return v_flex().size_full().bg(t.chrome).px(8).pt(4).pb(8).text_size(14.67)
         .when(collapsed, el => el.p(0).items_center())
         // The rail: just the ☰ main menu (Preferences is in it); the header has no room for it.
         .when(collapsed, el => el.justify_center().child(this.menuButton()))

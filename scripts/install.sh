@@ -45,10 +45,32 @@ import os; os.replace(path + ".tmp", path)
 PY
 }
 
+# Ctrl+Q quits, as in GNOME apps; only while the Adwaita layout is shown. (Any edit makes
+# keys.json the person's own: Herdr stops adding new default shortcuts to it.)
+keys() {
+  python3 -I - "$HOME_DIR/keys.json" "$1" <<'PY'
+import json, os, sys
+path, mode = sys.argv[1], sys.argv[2]
+try:
+    with open(path) as f: k = json.load(f)
+except FileNotFoundError:
+    k = {}
+sec = k.setdefault("layout:adwaita", {})
+if mode == "set": sec["ctrl-q"] = "app.quit"
+else:
+    sec.pop("ctrl-q", None)
+    if not sec: k.pop("layout:adwaita")
+with open(path + ".tmp", "w") as f:
+    json.dump(k, f, indent=2); f.write("\n")
+os.replace(path + ".tmp", path)
+PY
+}
+
 if [ "$MODE" = remove ]; then
   command -v herdr-app >/dev/null && herdr-app do layout.switch '{"name":"main"}' >/dev/null 2>&1 || true
   items | while read -r rel; do rm -rf -- "${HOME_DIR:?}/$rel"; echo "removed $rel"; done
   settings unset
+  keys unset
   echo "Adwaita for Herdr removed."
   exit 0
 fi
@@ -62,9 +84,10 @@ items | while read -r rel; do
   echo "copied $rel"
 done
 settings set
+keys set
 command -v herdr-app >/dev/null && herdr-app do layout.switch '{"name":"adwaita"}' >/dev/null 2>&1 || true
 sleep 1
-for e in "$HOME_DIR"/*.error "$HOME_DIR"/layouts/*.error; do
+for e in "$HOME_DIR"/keys.error "$HOME_DIR"/*.error "$HOME_DIR"/layouts/*.error; do
   [ -e "$e" ] && { echo "Herdr reported a problem in $e:" >&2; cat "$e" >&2; exit 1; }
 done
 echo "Adwaita for Herdr installed."

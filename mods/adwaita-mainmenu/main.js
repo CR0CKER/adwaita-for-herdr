@@ -41,7 +41,7 @@ export default class MainMenu extends View {
       .when(id === "settings" && ready, el => el.child(div().size(6).rounded_full().bg(t.accent)))
       .child(div().text_color(t.dim).child(shortcut(action)));
     const separator = (i) => div().id(`menu-sep-${i}`).flex_none().h(1).mx(0).my(6).bg(t.foreground + "26");
-    return v_flex().id("main-menu").w_full().h(HEIGHT).p(6).bg(t.popover).text_size(13)
+    return v_flex().id("main-menu").w_full().h(HEIGHT).p(6).bg(t.popover).text_size(14.67)
       .children(SECTIONS.flatMap((s, i) => i ? [separator(i), ...s.map(row)] : s.map(row)));
   }
 }

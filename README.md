@@ -31,6 +31,13 @@ layout.
 - Terminal colours from Ptyxis' default "GNOME" palette, so Herdr's terminals match Ptyxis.
 - The window follows the system's light or dark style.
 
+**Text** is GNOME's 11pt (14.67px) wherever Herdr used its 13px body size; smaller labels
+(section headings, captions, the status bar) grew by the same ratio.
+
+**Ctrl+Q** quits the window, as in GNOME apps (agents keep running in herdr-core). It's bound only
+for the Adwaita layout, in `keys.json`; programs in the terminals no longer receive Ctrl+Q. Note that
+Herdr stops adding new default shortcuts to a `keys.json` that has been edited.
+
 **Fonts:** Adwaita Sans for the interface, Adwaita Mono for terminals. Herdr draws only the variable
 Adwaita Sans' regular weight, so `scripts/fonts.py` makes static SemiBold and Bold copies (SIL OFL)
 that the layout loads; bold text is then really bold.
@@ -80,7 +87,8 @@ notifications.
   side of the button layout is used. A changed button layout applies when the window restarts.
 - **Notifications:** a notification's Copy button (shown when a remote machine needs a login)
   has no GNOME equivalent; the command is in the notification's text instead.
-- **Interface text** keeps Herdr's sizes (13px), a little smaller than GNOME's 11pt.
+- **Interface text** is 11pt in the parts this theme copies (sidebar, tabs, status bar, ☰ menu).
+  Herdr's own menus, picker, dialogs and the Files and Changes panels keep Herdr's 13px.
 
 ## Updating
 
