@@ -66,7 +66,8 @@ that the layout loads; bold text is then really bold.
 **Content:**
 - A tab's only terminal fills the content area, like Ptyxis, with no card around it. Split panes get
   12px corners and a softer accent focus ring.
-- No lines under pane headers or above the status bar; the status bar is in the terminal's colour.
+- No lines under pane headers or above the status bar; the status bar is in the terminal's colour
+  and drops Herdr's "Ctrl+Shift+P commands" hint (☰ › Command Palette shows the shortcut).
 
 **Notifications** go to GNOME's notification system (`mods/adwaita-notify`, via `notify-send`)
 instead of Herdr's in-window pop-ups: an agent that finishes or needs you shows up as a GNOME banner
