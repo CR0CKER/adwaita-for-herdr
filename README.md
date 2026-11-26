@@ -63,9 +63,10 @@ notifications.
 
 - **Menus, the picker and dialogs** keep Herdr's layout. They take the Adwaita popover colour and
   text colours, but their corner radius and frame are drawn by Herdr itself.
-- **Window corners and shadow** are drawn by Herdr. The GNOME Shell extension
+- **Window corners** stay square: the sidebar and header paint over a layout radius, and Herdr has
+  no option for a transparent window. The GNOME Shell extension
   [Rounded Window Corners Reborn](https://extensions.gnome.org/extension/7048/rounded-window-corners-reborn/)
-  can round them.
+  can round them: in allow-list mode, add the window class `herdr-app`; 15px matches libadwaita.
 - **Git icons** (branch, compare) and a few others stay Herdr's: Adwaita has no counterpart.
 - **Window controls on the left** (a button layout like `close:`) aren't drawn; only the right-hand
   side of the button layout is used. A changed button layout applies when the window restarts.
