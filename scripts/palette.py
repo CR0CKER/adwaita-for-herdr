@@ -127,6 +127,10 @@ def theme(mode, accent, dark_text):
         "solid": accent,
         "solid_foreground": mix("#000000", 0.8, accent) if dark_text else "#ffffff",
         "selection": mix(accent, 0.30, p["background"]),
+        # libadwaita sidebar_border_color (rgb(0 0 6 / 36% dark, 7% light)) on the sidebar:
+        # the sidebar meets the content with a shade, not a light line. Our own name,
+        # used by layouts/adwaita.json's divider.
+        "sidebar_border": mix("#000006", 0.36 if mode == "dark" else 0.07, chrome),
         **STATUS[mode],
     }
     return {

@@ -2,15 +2,17 @@
 # Install Adwaita for Herdr into the Herdr app's config folder.
 # Herdr hot-reloads, so the running window follows within a second.
 #
-#   scripts/install.sh            # link themes, layout and mods; set theme + fonts
-#   scripts/install.sh --copy     # copy instead of symlinking (for a release install)
+#   scripts/install.sh            # copy themes, layout and mods; set theme + fonts; switch layout
 #   scripts/install.sh --remove   # remove our files and settings keys; switch back to "main"
+#
+# Copies, not symlinks: Herdr's file watcher doesn't follow symlinks, so a linked mod
+# only reloads when the window restarts. Rerun this after every edit (it's quick).
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 HOME_DIR="${HERDR_APP_HOME:-$HOME/.config/herdr-app}"
-MODE=link
-case "${1:-}" in --copy) MODE=copy ;; --remove) MODE=remove ;; "") ;; *) echo "unknown option $1" >&2; exit 2 ;; esac
+MODE=copy
+case "${1:-}" in --remove) MODE=remove ;; "") ;; *) echo "unknown option $1" >&2; exit 2 ;; esac
 
 [ -d "$HOME_DIR" ] || { echo "no Herdr config at $HOME_DIR (start Herdr once)" >&2; exit 1; }
 
@@ -55,10 +57,12 @@ items | while read -r rel; do
   dest="$HOME_DIR/$rel"
   mkdir -p "$(dirname "$dest")"
   rm -rf -- "$dest"
-  if [ "$MODE" = copy ]; then cp -r "$REPO/$rel" "$dest"; else ln -s "$REPO/$rel" "$dest"; fi
-  echo "$MODE $rel"
+  cp -r "$REPO/$rel" "$dest"
+  rm -f -- "$dest"/gpui-kit.d.ts "$dest"/herdr.d.ts 2>/dev/null || true
+  echo "copied $rel"
 done
 settings set
+command -v herdr-app >/dev/null && herdr-app do layout.switch '{"name":"adwaita"}' >/dev/null 2>&1 || true
 sleep 1
 for e in "$HOME_DIR"/*.error "$HOME_DIR"/layouts/*.error; do
   [ -e "$e" ] && { echo "Herdr reported a problem in $e:" >&2; cat "$e" >&2; exit 1; }
