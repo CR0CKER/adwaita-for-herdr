@@ -53,6 +53,12 @@ layout.
   12px corners and a softer accent focus ring.
 - No lines under pane headers or above the status bar; the status bar is in the terminal's colour.
 
+**Notifications** go to GNOME's notification system (`mods/adwaita-notify`, via `notify-send`)
+instead of Herdr's in-window pop-ups: an agent that finishes or needs you shows up as a GNOME banner
+and in the notification list, under Herdr's name and icon. Clicking one does what clicking Herdr's
+own would (go to that agent). Errors stay on screen until dismissed, as GNOME does for critical
+notifications.
+
 ## Known limits
 
 - **Menus, the picker and dialogs** keep Herdr's layout. They take the Adwaita popover colour and
@@ -63,6 +69,8 @@ layout.
 - **Git icons** (branch, compare) and a few others stay Herdr's: Adwaita has no counterpart.
 - **Window controls on the left** (a button layout like `close:`) aren't drawn; only the right-hand
   side of the button layout is used. A changed button layout applies when the window restarts.
+- **Notifications:** a notification's Copy button (shown when a remote machine needs a login)
+  has no GNOME equivalent; the command is in the notification's text instead.
 - **Interface text** keeps Herdr's sizes (13px), a little smaller than GNOME's 11pt.
 
 ## Updating
