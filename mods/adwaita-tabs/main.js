@@ -37,41 +37,73 @@ function label(tab, lead) {
   return (tab.name === prog || !tab.named) && telling ? live : base;
 }
 
-// The sidebar toggle lives here, at the start of the content header bar, as in libadwaita split
-// views (Files, Text Editor); same slide as adwaita-chrome's and adwaita-agents' copies.
-// Sidebar toggle, as libadwaita's split views: the sidebar slides out completely (then hides)
-// and back in, 250 ms ease-out cubic. Herdr can't animate a layout node, so the width is
-// stepped every frame; the terminals reflow as it moves. A toggle mid-slide reverses it, and an
-// in-between width is never saved as the sidebar's width.
-let sliding = null;
+// Sidebar toggle: folds the sidebar to the rail and back.
+// The width slides over 250 ms (ease-out cubic): Herdr can't animate a layout node, so it is
+// stepped every frame and the terminals reflow as it moves. During the slide the sidebar's mods
+// keep their open layout and move with the edge (their fade()); the rail replaces it when the
+// fold ends. On the rail the spaces list shows each space's agents, so the agents block is hidden
+// once a fold ends and shown as soon as an unfold starts.
+// The slide in progress is shared ("sidebar.slide"), so a newer toggle from any mod stops it,
+// and a toggle mid-slide counts from where that slide was heading: an in-between width is never
+// saved as the sidebar's width. Same code in adwaita-tabs (button, keys) and adwaita-chrome.
+const RAIL = 72, SLIDE_MS = 250, SETTLE_PX = 12;
 const fullWidth = () => shared("sidebar.width") ?? 268;
+// "sidebar.railHidAgents" records that the rail hid the block, so unfolding (or adwaita-spaces,
+// after a drag of the sidebar's edge) only brings back a block it hid itself.
+function agentsBlock(show) {
+  const node = find(layout(), "agents");
+  if (!node || Boolean(node.hidden) !== show) return;
+  if (show && !shared("sidebar.railHidAgents")) return;
+  run(show ? "layout.show" : "layout.hide", { id: "agents" });
+  setShared("sidebar.railHidAgents", !show);
+}
 function slideSidebar(cx, from, to, done) {
-  const token = sliding = { to };
-  if (!cx?.spawn) { run("layout.resize", { id: "sidebar", px: to }); sliding = null; done?.(); return; }
+  const id = `${Date.now()}-${Math.random()}`;
   const start = Date.now();
+  setShared("sidebar.slide", { id, to, until: start + SLIDE_MS + 100 });
+  if (!cx?.spawn) { run("layout.resize", { id: "sidebar", px: to }); done?.(); setShared("sidebar.slide", null); return; }
+  let settled = false;
   cx.spawn(async (acx) => {
     for (;;) {
-      if (sliding !== token) return;  // a newer toggle took over
-      const k = Math.min(1, (Date.now() - start) / 250);
-      run("layout.resize", { id: "sidebar", px: Math.round(from + (to - from) * (1 - (1 - k) ** 3)) });
-      if (k >= 1) { sliding = null; done?.(); return; }
+      if (shared("sidebar.slide")?.id !== id) return;  // a newer toggle took over
+      const k = Math.min(1, (Date.now() - start) / SLIDE_MS);
+      const px = Math.round(from + (to - from) * (1 - (1 - k) ** 3));
+      run("layout.resize", { id: "sidebar", px });
+      // The ease-out spends its last ~100 ms on the final few pixels: hand over to the rail (and
+      // hide the agents block) as the edge settles, so the rail fades in while it moves and the
+      // sidebar never sits empty. The record stays, marked settled, so a toggle now still
+      // counts from this slide's target.
+      if (!settled && (k >= 1 || Math.abs(to - px) <= SETTLE_PX)) {
+        settled = true;
+        done?.();
+        const slide = shared("sidebar.slide");
+        if (slide?.id === id) setShared("sidebar.slide", { ...slide, settled: true });
+      }
+      if (k >= 1) {
+        if (shared("sidebar.slide")?.id === id) setShared("sidebar.slide", null);
+        return;
+      }
       await acx.sleep(16);
     }
   });
 }
 function toggleSidebar(_e, cx) {
   const node = find(layout(), "sidebar");
-  const width = node?.size?.px ?? fullWidth();
-  if (node?.hidden || sliding?.to === 0) {
-    // Show: from nothing (or from where a hide was) to the remembered width.
-    if (node?.hidden) { run("layout.resize", { id: "sidebar", px: 0 }); run("layout.show", { id: "sidebar" }); }
-    slideSidebar(cx, node?.hidden ? 0 : width, fullWidth());
+  // A sidebar hidden entirely (Herdr's layout.toggle) comes back as it was, open or the rail.
+  if (node?.hidden) { run("layout.show", { id: "sidebar" }); return; }
+  const slide = shared("sidebar.slide");
+  const midSlide = slide && typeof slide.until === "number" && Date.now() < slide.until;
+  const from = node?.size?.px ?? fullWidth();
+  const folding = (midSlide ? slide.to : from) >= 160;
+  // Mods edited before the rail went by width still read the flag.
+  setShared("sidebar.collapsed", folding);
+  if (folding) {
+    if (!midSlide) setShared("sidebar.width", from);
+    slideSidebar(cx, from, RAIL, () => agentsBlock(false));
   } else {
-    if (!sliding && width >= 160) setShared("sidebar.width", width);  // not a mid-slide width
-    // Hide: slide to nothing, then hide the node and give it its width back for any other show.
-    slideSidebar(cx, width, 0, () => { run("layout.hide", { id: "sidebar" }); run("layout.resize", { id: "sidebar", px: fullWidth() }); });
+    agentsBlock(true);
+    slideSidebar(cx, from, fullWidth());
   }
-  setShared("sidebar.collapsed", false);
 }
 
 export default class Tabs extends View {
@@ -211,7 +243,9 @@ export default class Tabs extends View {
     };
     // The content-side header bar is flat: the terminal's own colour, no line below.
     return h_flex().size_full().min_w(0).px(6).pl(lightsPadding).gap(3).items_center().bg(t.background)
-      .when(w?.platform !== "macos", el => el.child(button("sidebar-toggle", svg("mods/adwaita-chrome/sidebar.svg").size(16), toggleSidebar)))
+      // macOS has its own toggle by the traffic lights (adwaita-chrome); on the rail, or with the
+      // sidebar hidden, it shows here too.
+      .when(w?.platform !== "macos" || !sidebar || sidebar.hidden || (sidebar.size?.px ?? Infinity) < 160, el => el.child(button("sidebar-toggle", svg("mods/adwaita-chrome/sidebar.svg").size(16), toggleSidebar)))
       .on_mouse_up("left", () => { this.pressed = null; })
       .on_scroll_wheel(e => this.wheel(e))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)

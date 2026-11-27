@@ -73,7 +73,7 @@
       "size": {
         "px": 268
       },
-      "min": 0,
+      "min": 72,
       "max": 480,
       "background": "chrome",
       "resizable": false

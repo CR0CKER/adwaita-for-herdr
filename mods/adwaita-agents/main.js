@@ -13,45 +13,40 @@ function find(node, id) {
   return null;
 }
 
-// The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
-const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+// The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too. During a
+// toggle's slide (shared "sidebar.slide", until it settles or its time is up) the sidebar keeps
+// its open layout, both ways.
+const slideNow = () => { const s = shared("sidebar.slide"); return Boolean(s) && !s.settled && typeof s.until === "number" && Date.now() < s.until; };
+const narrow = () => !slideNow() && (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
 
-// To the rail (on macOS wide enough for the traffic lights), or back to the width it had.
-// libadwaita's split view slides its sidebar (250 ms, ease-out cubic). Herdr can't animate a
-// layout node, so step its width each frame; the terminals reflow as it moves.
-// Sidebar toggle, as libadwaita's split views: the sidebar slides out completely (then hides)
-// and back in, 250 ms ease-out cubic. Herdr can't animate a layout node, so the width is
-// stepped every frame; the terminals reflow as it moves. A toggle mid-slide reverses it, and an
-// in-between width is never saved as the sidebar's width.
-let sliding = null;
-const fullWidth = () => shared("sidebar.width") ?? 268;
-function slideSidebar(cx, from, to, done) {
-  const token = sliding = { to };
-  if (!cx?.spawn) { run("layout.resize", { id: "sidebar", px: to }); sliding = null; done?.(); return; }
-  const start = Date.now();
-  cx.spawn(async (acx) => {
-    for (;;) {
-      if (sliding !== token) return;  // a newer toggle took over
-      const k = Math.min(1, (Date.now() - start) / 250);
-      run("layout.resize", { id: "sidebar", px: Math.round(from + (to - from) * (1 - (1 - k) ** 3)) });
-      if (k >= 1) { sliding = null; done?.(); return; }
-      await acx.sleep(16);
-    }
-  });
-}
-function toggleSidebar(_e, cx) {
-  const node = find(layout(), "sidebar");
-  const width = node?.size?.px ?? fullWidth();
-  if (node?.hidden || sliding?.to === 0) {
-    // Show: from nothing (or from where a hide was) to the remembered width.
-    if (node?.hidden) { run("layout.resize", { id: "sidebar", px: 0 }); run("layout.show", { id: "sidebar" }); }
-    slideSidebar(cx, node?.hidden ? 0 : width, fullWidth());
-  } else {
-    if (!sliding && width >= 160) setShared("sidebar.width", width);  // not a mid-slide width
-    // Hide: slide to nothing, then hide the node and give it its width back for any other show.
-    slideSidebar(cx, width, 0, () => { run("layout.hide", { id: "sidebar" }); run("layout.resize", { id: "sidebar", px: fullWidth() }); });
+// A toggle's slide moves the open sidebar rather than re-laying it out, as libadwaita's split
+// views do: the content keeps its open width and its right edge rides the sidebar's edge, so
+// nothing inside re-wraps from frame to frame. Whenever the sidebar switches between open and the
+// rail (the end of a fold, the start of an unfold, a drag of its edge) the new content fades and
+// slides in. Native transitions, no animation loop. Same code in adwaita-chrome, adwaita-spaces
+// and adwaita-agents.
+const FADE_IN = { duration: 180, easing: "ease-out" };
+function fade(view, el, cx) {
+  const mode = narrow();
+  if (view.lastMode !== undefined && view.lastMode !== mode && cx) {
+    view.entering = true;
+    cx.timer.after(16, (cx) => { view.entering = false; cx.notify(); });
   }
-  setShared("sidebar.collapsed", false);
+  view.lastMode = mode;
+  const slide = shared("sidebar.slide");
+  // A slide whose record wasn't cleared still ends on time.
+  if (cx && slideNow()) cx.timer.after(Math.max(0, slide.until - Date.now()) + 10, (cx) => cx.notify());
+  const px = find(layout(), "sidebar")?.size?.px;
+  const open = shared("sidebar.width") ?? 268;
+  const moving = slideNow() && typeof px === "number" && px < open;
+  // New content starts partly visible, so the switch never shows an empty sidebar.
+  const content = view.entering
+    ? el.relative().left(-4).opacity(0.35)
+    : el.relative().left(0).opacity(1).transition("opacity", FADE_IN).transition("left", FADE_IN);
+  return div().size_full().overflow_hidden().child(div().relative().h_full().flex_none()
+    .when(moving, (d) => d.w(open).left(px - open))
+    .when(!moving, (d) => d.size_full())
+    .child(content));
 }
 
 // Drops what an agent puts before its title: a status glyph or spinner and the separator
@@ -105,8 +100,12 @@ function duration(ms) {
 }
 
 // The agent's icon from the app's program table: a one-color glyph or a picture.
+// Program icons whose SVG says width/height="1em" draw with edge seams when scaled; the fixed
+// 24x24 copy in adwaita-spaces/icons is used instead when there is one.
+const FIXED_ICONS = { "icons/claude.svg": "mods/adwaita-spaces/icons/claude.svg" };
 function icon(p, size, color) {
   if (!p?.icon) return null;
+  if (FIXED_ICONS[p.icon]) return image(FIXED_ICONS[p.icon]).w(size).h(size).flex_none();
   return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
 }
 
@@ -252,6 +251,9 @@ export default class Agents extends View {
     const t = theme();
     if (props()?.sortMenu) return this.sortMenu(t);
     const collapsed = narrow();
+    // On the rail the spaces list shows each space's agents (adwaita-spaces); this list draws
+    // nothing there (its block is normally hidden while folded).
+    if (collapsed) return fade(this, v_flex().size_full().bg(t.chrome), cx);
     const sort = sortOf();
     let list = agents();
     this.listed = new Map(list.map((a) => [a.address, a.status]));
@@ -334,28 +336,6 @@ export default class Agents extends View {
       const more = detail.get(a.address);
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
-      if (collapsed) {
-        // The rail: the agent's program icon in a 32px cell, its status on the icon's corner
-        // (a spinner while working, a dot when it needs you or is done), the name as a tooltip.
-        const ring = a.focused ? t.selected : t.chrome;
-        const badge = a.status === "working"
-          ? svg("mods/adwaita-chrome/spinner.svg").size(10).text_color(t.working).spin(900)
-          : a.status === "blocked" || a.status === "done"
-            ? div().size(10).rounded(5).border_2().border_color(ring).bg(a.status === "blocked" ? t.blocked : t.done)
-            : null;
-        return h_flex().flex_none().justify_center().child(h_flex()
-          .id(`ag-${a.address}`)
-          .size(32)
-          .rounded(9)
-          .items_center()
-          .justify_center()
-          .tooltip(a.space_name ? `${label(a)} · ${a.space_name}` : label(a))
-          .when(a.focused, (el) => el.bg(t.selected))
-          .hover((s) => s.bg(t.hover))
-          .on_click(() => run("pane.focus", { pane: a.pane }))
-          .child(div().relative().child(icon(a.program, 18, t.foreground))
-            .when(Boolean(badge), (el) => el.child(div().absolute().right(-5).bottom(-5).child(badge)))));
-      }
       const when = this.since(a);
       const idle = a.status === "idle" && !a.focused;
       const isPinned = a.pinned;
@@ -454,7 +434,7 @@ export default class Agents extends View {
       ? list.flatMap(withKids)
       : groups.flatMap((g) => [header(g), ...(this.folded.has(g.id) ? [] : g.members.flatMap(withKids))]);
 
-    return v_flex()
+    return fade(this, v_flex()
       .size_full()
       .min_h(0)
       .bg(t.chrome)
@@ -488,24 +468,6 @@ export default class Agents extends View {
       .when(list.length === 0 && !collapsed, (el) =>
         el.child(div().px(12).text_size(13.54).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
-      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows))
-      // Only macOS needs it: there the traffic lights take the rail's header, and its toggle.
-      .when(collapsed && window()?.platform === "macos", (el) =>
-        el.child(
-          h_flex()
-            .h(28)
-            .items_center()
-            .justify_center()
-            .child(
-              div()
-                .id("collapse")
-                .text_size(14.67)
-                .text_color(t.dim)
-                .hover((s) => s.text_color(t.foreground))
-                .on_click(toggleSidebar)
-                .child("»"),
-            ),
-        ),
-      );
+      .child(v_flex().id("ag-list").flex_1().min_h(0).px(collapsed ? 0 : 8).overflow_y_scrollbar().mode("always").children(rows)), cx);
   }
 }

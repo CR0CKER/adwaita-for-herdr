@@ -4,6 +4,12 @@
 
 First version, built and installed locally.
 
+- 2026-11-27: the sidebar toggle (and Ctrl+Shift+B, F9) folds the sidebar to a 72px rail again
+  instead of hiding it: space badges with their agents under them on a line in the space's colour,
+  a sliding bar for the active agent, a pulsing "needs you", hover cards. The open sidebar moves
+  out with the edge instead of re-laying out every frame, and the rail fades in as the edge
+  settles.
+
 - Adwaita light and dark palettes from libadwaita 49, yellow accent, Ptyxis' GNOME terminal colours;
   Adwaita Sans and Adwaita Mono; static bold Adwaita Sans so bold text renders bold.
 - Layout copy of Herdr's `main`: 47px header bars, flat content header in the terminal colour,

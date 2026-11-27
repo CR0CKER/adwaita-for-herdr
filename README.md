@@ -79,16 +79,21 @@ that the layout loads; bold text is then really bold.
 - GNOME Files' separator between Spaces and Agents; no other lines. The sidebar meets the content
   with libadwaita's sidebar shade.
 - The sidebar toggle sits at the start of the content header bar, as in libadwaita's split views
-  (Files, Text Editor), and like theirs it slides the sidebar out completely and back in (250 ms,
-  ease-out); the content then takes the whole window. `Ctrl+Shift+B` and F9 (GNOME's sidebar key)
-  do the same.
+  (Files, Text Editor). It slides the sidebar to a 72px rail and back (250 ms, ease-out); like libadwaita's
+  sidebars, the content moves out with the edge rather than squeezing, and the rail fades in as
+  it settles. `Ctrl+Shift+B` and F9 (GNOME's sidebar key) do the same.
 - The title is centred, bold and 11pt with no app icon, as in a GNOME header bar; search sits at
   the bar's start, and a ☰ main menu at the header's end holds Command Palette, Preferences,
   What's New and Keyboard Shortcuts. The footer keeps Add machine; the narrow rail shows search at
   the top and ☰ at the bottom.
-- Dragging the sidebar's edge narrower than 160px still gives Herdr's narrow rail. There, spaces show their coloured letter tile and agents their program icon, each in
-  a 32px cell with its name as a tooltip; a dot on the corner says a space or agent needs you or is
-  done, and a small spinner that an agent is working.
+- The rail (also from dragging the sidebar's edge narrower than 160px): each space shows its
+  coloured letter badge with that space's agents under it, joined by a line in the space's colour.
+  - The selected space has a grey ring around its badge.
+  - The active agent is marked by a thicker stretch of the line, which slides to the new agent when
+    focus moves.
+  - "Needs you" pulses gently; working agents show a spinner on their icon's corner.
+  - Resting the pointer on a badge or icon shows a card: name, folder, shortcut (Alt+1–9), agents
+    and status.
 
 **Content:**
 - A tab's only terminal fills the content area, like Ptyxis, with no card around it. Split panes get

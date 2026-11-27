@@ -3,9 +3,9 @@
 // its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
 // switch, right-click for its menu, drag to reorder.
 
-import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, ScrollHandle } from "gpui-base";
-import { spaces, machines, panes, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout } from "herdr";
+import { View, div, svg, image } from "gpui-kit";
+import { v_flex, h_flex, ScrollHandle, HoverCard } from "gpui-base";
+import { spaces, agents, machines, panes, home, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout } from "herdr";
 
 function find(node, id) {
   if (node?.id === id) return node;
@@ -16,8 +16,41 @@ function find(node, id) {
   return null;
 }
 
-// The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too.
-const narrow = () => (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+// The sidebar's rail goes by its width, not a flag: dragging its edge narrows it too. During a
+// toggle's slide (shared "sidebar.slide", until it settles or its time is up) the sidebar keeps
+// its open layout, both ways.
+const slideNow = () => { const s = shared("sidebar.slide"); return Boolean(s) && !s.settled && typeof s.until === "number" && Date.now() < s.until; };
+const narrow = () => !slideNow() && (find(layout(), "sidebar")?.size?.px ?? Infinity) < 160;
+
+// A toggle's slide moves the open sidebar rather than re-laying it out, as libadwaita's split
+// views do: the content keeps its open width and its right edge rides the sidebar's edge, so
+// nothing inside re-wraps from frame to frame. Whenever the sidebar switches between open and the
+// rail (the end of a fold, the start of an unfold, a drag of its edge) the new content fades and
+// slides in. Native transitions, no animation loop. Same code in adwaita-chrome, adwaita-spaces
+// and adwaita-agents.
+const FADE_IN = { duration: 180, easing: "ease-out" };
+function fade(view, el, cx) {
+  const mode = narrow();
+  if (view.lastMode !== undefined && view.lastMode !== mode && cx) {
+    view.entering = true;
+    cx.timer.after(16, (cx) => { view.entering = false; cx.notify(); });
+  }
+  view.lastMode = mode;
+  const slide = shared("sidebar.slide");
+  // A slide whose record wasn't cleared still ends on time.
+  if (cx && slideNow()) cx.timer.after(Math.max(0, slide.until - Date.now()) + 10, (cx) => cx.notify());
+  const px = find(layout(), "sidebar")?.size?.px;
+  const open = shared("sidebar.width") ?? 268;
+  const moving = slideNow() && typeof px === "number" && px < open;
+  // New content starts partly visible, so the switch never shows an empty sidebar.
+  const content = view.entering
+    ? el.relative().left(-4).opacity(0.35)
+    : el.relative().left(0).opacity(1).transition("opacity", FADE_IN).transition("left", FADE_IN);
+  return div().size_full().overflow_hidden().child(div().relative().h_full().flex_none()
+    .when(moving, (d) => d.w(open).left(px - open))
+    .when(!moving, (d) => d.size_full())
+    .child(content));
+}
 
 // Where a space is now: its first terminal's live folder, else where it was made.
 // `ps`: panes(), read once by the caller (each read copies every pane).
@@ -31,6 +64,25 @@ const RAIL_CELL = 32;
 // stays readable instead of turning into an ellipsis next to a long branch.
 const SIDE_MIN = 48;
 const railCell = (el) => h_flex().flex_none().justify_center().child(el);
+// The rail: large space badges with their agents under them.
+const RAIL_BIG = 60, BADGE = 44, AGENT_CELL = 40, AGENT_ICON = 28, RING = 2, RING_GAP = 3, ACTIVE_BAR = 4;
+// "Needs you" pulses (native loop, runs without the script).
+const PULSE = { from: 0.3, to: 1, period: 1200 };
+// Hover cards on the rail: name, folder, shortcut, agents and their status.
+const STATUS_TEXT = { working: "Working", blocked: "Needs you", done: "Done", idle: "Idle", unknown: "Unknown" };
+const tilde = (path) => { const h = home(); return path && h && path.startsWith(h) ? "~" + path.slice(h.length) : path || ""; };
+const agentName = (a) => a.pane_name || a.tab_name || a.title || a.program?.name || a.address;
+const SHORTCUT_PREFIX = "Alt+"; // Herdr's keys on Linux: alt-1..9 select spaces 1..9
+const CARD_DELAY = 600; // ms of resting on an icon before its card shows (a click hides it anyway)
+// Program icons whose SVG says width/height="1em" draw with edge seams when scaled; a copy with a
+// real 24x24 size in this mod's icons/ is used instead when there is one.
+const FIXED_ICONS = { "icons/claude.svg": "mods/adwaita-spaces/icons/claude.svg" };
+function programIcon(p, size, color) {
+  if (!p?.icon) return null;
+  const fixed = FIXED_ICONS[p.icon];
+  if (fixed) return image(fixed).w(size).h(size).flex_none();
+  return p.tint ? svg(p.icon).size(size).flex_none().text_color(color) : image(p.icon).w(size).h(size).flex_none();
+}
 const where = (s, ps) => JSON.stringify([s.machine ?? null, place(s, ps)]);
 const base = (path) => path.replace(/\/+$/, "").split("/").pop();
 // A repo's name from its git folder: the folder holding .git, a bare repo's own
@@ -519,32 +571,170 @@ export default class Spaces extends View {
       );
   }
 
-  // The rail: the space's own letter tile (as in the wide list) in a 32px cell, its status as a
-  // dot on the tile's corner (only when it needs you or is done), the name as a tooltip.
-  compact({ w }, t) {
-    const color = (shared("space.colors") ?? {})[w.id] ?? "ansi6";
-    const fill = color.startsWith("#") ? color : (MARK[color] ?? t[color]);
-    const speaks = w.status === "blocked" || w.status === "done";
-    return railCell(h_flex()
+  // The rail: each space is its coloured letter badge (as in the
+  // full sidebar, larger) with its agents directly under it, joined by a line in the space's
+  // colour; the separate agents list steps aside on the rail (the toggle hides its block).
+  compact({ w, i }, t) {
+    const mine = agents().filter((a) => a.space === w.id);
+    const attention = w.status === "blocked" || w.status === "done";
+    // The selected space gets a ring around its badge, with a small gap (no grey underlay);
+    // the others reserve the same space so nothing shifts. Hover shows a faint ring.
+    const ringed = h_flex().p(RING_GAP).border(RING).rounded(Math.round(BADGE / 4) + RING_GAP + RING)
+      .border_color(w.active ? (t.idle ?? t.dim) : t.chrome) // mid-dark grey ring: #8e8e93 (dark mode #98989d)
+      .when(!w.active, (el) => el.hover((s) => s.border_color(t.input)))
+      .child(this.badge(w, t, BADGE));
+    const head = h_flex()
       .id(`space-${w.id}`)
-      .size(RAIL_CELL)
-      .rounded(9)
+      .relative()
+      .w(RAIL_BIG)
+      .h(RAIL_BIG)
       .justify_center()
       .items_center()
-      .tooltip(w.name)
-      .when(w.active, (el) => el.bg(t.selected))
-      .when(!w.active, (el) => el.hover((s) => s.bg(t.hover)))
-      .on_click(() => run("space.select", { id: w.id }))
-      .child(div().relative().size(20).rounded(6).bg(fill).flex().items_center().justify_center()
-        .text_size(12.41).font_bold().text_color("#ffffff").child(spaceAvatar(w.name))
-        .when(speaks, (el) => el.child(div().absolute().right(-4).bottom(-4).size(10).rounded(5)
-          .border_2().border_color(w.active ? t.selected : t.chrome).bg(tone(t, w.status))))));
+      .on_click((_e, cx) => { run("space.select", { id: w.id }); this.quietCard(`space-card-${w.id}`, cx); })
+      .child(ringed)
+      .when(attention, (el) => el.child(
+        div().absolute().top(3).right(3).size(14).rounded(7).border_2().border_color(t.chrome).bg(tone(t, w.status))
+          .when(w.status === "blocked", (d) => d.loop("opacity", PULSE))));
+    // The agents column is exactly as wide as the badge, so the space's colour line drops straight
+    // down from the badge's left edge.
+    // Space groups breathe: 10px above each badge, 14px below its agents.
+    return railCell(v_flex().items_center().gap(4).pt(10).pb(mine.length ? 14 : 6)
+      .child(this.card(`space-card-${w.id}`, head, this.spaceCard(w, mine, t)))
+      .when(mine.length > 0, (el) => el.child(
+        this.agentColumn(mine, w, t))));
   }
 
+  // Hover cards. Anchored "left_center": the card sits directly right of its trigger, vertically
+  // centred, so its hover area never covers the icons below (an earlier version offset the card
+  // with margins, and that margin area caught clicks meant for the agents underneath).
+  // After a click (quietCard, called from the click handlers, so the click itself is never
+  // disturbed) that icon's card stays hidden until the pointer leaves it, as macOS does.
+  quietCard(id, cx) {
+    (this.quiet ??= new Set()).add(id);
+    cx.notify();
+  }
 
-  render() {
+  card(id, trigger, content) {
+    this.quiet ??= new Set();
+    const watched = trigger.on_hover((hovered, cx) => { if (!hovered && this.quiet.delete(id)) cx.notify(); });
+    if (this.quiet.has(id)) return watched;
+    return HoverCard.new(id).open_delay(CARD_DELAY).close_delay(100).anchor("left_center").trigger(watched).content(content);
+  }
+
+  cardFrame(t) {
+    return v_flex().ml(8).w(250).p(12).gap(6).rounded(12).bg(t.popover)
+      .border_1().border_color(t.border).shadow_lg().text_size(13.54).text_color(t.foreground);
+  }
+
+  spaceCard(w, mine, t) {
+    const n = spaces().findIndex((s) => s.id === w.id) + 1;
+    return this.cardFrame(t)
+      .child(h_flex().gap(8).items_center()
+        .child(this.badge(w, t, 18))
+        .child(div().flex_1().min_w(0).truncate().font_bold().text_size(14.67).child(w.name))
+        .when(n >= 1 && n <= 9, (el) => el.child(div().px(6).py(1).rounded(5).bg(t.raised).border_1().border_color(t.border)
+          .text_size(12.41).text_color(t.muted).child(`${SHORTCUT_PREFIX}${n}`))))
+      .child(div().truncate().text_size(12.98).text_color(t.dim).child(`${w.machine ? w.machine + ": " : ""}${tilde(w.folder) || "~"}`))
+      .child(mine.length
+        ? v_flex().gap(4).pt(6).border_t(1).border_color(t.border).children(mine.map((a) => h_flex().gap(7).items_center()
+            .child(programIcon(a.program, 14, t.foreground) ?? div())
+            .child(div().flex_1().min_w(0).truncate().child(agentName(a)))
+            .child(div().text_size(12.98).text_color(tone(t, a.status)).child(STATUS_TEXT[a.status] ?? a.status))))
+        : div().text_size(12.98).text_color(t.dim).child("No agents"));
+  }
+
+  agentCard(a, w, t) {
+    const cwd = panes().find((p) => p.pane === a.pane)?.cwd;
+    return this.cardFrame(t)
+      .child(h_flex().gap(8).items_center()
+        .child(programIcon(a.program, 16, t.foreground) ?? div())
+        .child(div().flex_1().min_w(0).truncate().font_bold().text_size(14.67).child(agentName(a))))
+      .child(h_flex().gap(6).items_center()
+        .child(this.badge(w, t, 14))
+        .child(div().flex_1().min_w(0).truncate().text_color(t.muted).child(w.name))
+        .child(div().text_size(12.98).text_color(tone(t, a.status)).child(STATUS_TEXT[a.status] ?? a.status)))
+      .when(Boolean(cwd), (el) => el.child(div().truncate().text_size(12.98).text_color(t.dim).child(tilde(cwd))));
+  }
+
+  // The space's colour line runs down its agents. One bar per space marks the active agent and
+  // slides along the line when focus moves to another agent in the same space (native "top"
+  // transition). When the active agent is in another space, this bar fades out where it is, and
+  // the other space's bar fades in at its agent (it doesn't slide in from a stale spot).
+  agentColumn(mine, w, t) {
+    const fill = this.fill(w, t);
+    const row = AGENT_CELL + 4;
+    const index = mine.findIndex((a) => a.focused);
+    const shown = index >= 0;
+    this.barShown ??= new Map();
+    const wasShown = this.barShown.get(w.id) ?? false;
+    this.barShown.set(w.id, shown);
+    const top = Math.max(0, index) * row + 5;
+    const bar = div().id(`rail-bar-${w.id}`).absolute().left(0).w(ACTIVE_BAR).h(AGENT_CELL - 6).rounded(ACTIVE_BAR / 2).bg(fill)
+      .opacity(shown ? 1 : 0).transition("opacity", { duration: 160, easing: "ease-out" })
+      .when(shown, (el) => el.top(top))
+      .when(shown && wasShown, (el) => el.transition("top", { duration: 220, easing: "ease-out" }));
+    return v_flex().id(`rail-agents-${w.id}`).relative().w(BADGE)
+      .children(mine.map((ag) => h_flex().w(BADGE).h(row).items_center().justify_end().child(this.railAgent(ag, w, t))))
+      .child(div().absolute().left(0).top(0).bottom(0).w(RING).bg(fill))
+      .child(bar);
+  }
+
+  railAgent(a, w, t) {
+    const cell = h_flex()
+      .id(`rail-ag-${a.address}`)
+      .relative()
+      .size(AGENT_CELL)
+      .rounded(7)
+      .justify_center()
+      .items_center()
+      .hover((s) => s.bg(t.hover))
+      .on_click((_e, cx) => { run("pane.focus", { pane: a.pane }); this.quietCard(`agent-card-${a.address}`, cx); })
+      .child(programIcon(a.program, AGENT_ICON, t.foreground) ?? div().text_color(t.muted).child(String(agentName(a))[0] ?? "?"))
+      .child(h_flex().absolute().bottom(0).right(0).min_w(15).h(15).px(1).rounded(8).bg(t.chrome)
+        .items_center().justify_center().child(this.agentStatus(a, t)));
+    return this.card(`agent-card-${a.address}`, cell, this.agentCard(a, w, t));
+  }
+
+  // The agents list's compact status: spinner, "!" (pulsing), ring, dot.
+  agentStatus(a, t) {
+    if (a.status === "working") return svg("mods/adwaita-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900);
+    if (a.status === "blocked") return div().size(13).flex_none().rounded(4).bg(t.blocked + "26").text_size(10).font_bold().text_color(t.blocked)
+      .flex().items_center().justify_center().child("!").loop("opacity", PULSE);
+    if (a.status === "idle") return div().size(7).flex_none().rounded(4).border(1.5).border_color(t.idle ?? t.dim);
+    return div().size(7).flex_none().rounded(4).bg(a.status === "done" ? (t.done ?? t.dim) : t.dim + "00");
+  }
+
+  fill(w, t) {
+    const color = (shared("space.colors") ?? {})[w.id] ?? "ansi6";
+    return color.startsWith("#") ? color : (MARK[color] ?? t[color]);
+  }
+
+  badge(w, t, size = 20) {
+    return h_flex().size(size).flex_none().rounded(Math.round(size / 4)).bg(this.fill(w, t)).items_center().justify_center()
+      .text_size(Math.round(size * 0.5)).font_bold().text_color("#ffffff").child(spaceAvatar(w.name));
+  }
+
+  // Dragging the sidebar's edge to the rail, or back, does to the agents block what the toggle
+  // does (adwaita-tabs agentsBlock): hidden on the rail, back when wide if the rail hid it.
+  // Not during a toggle's slide, which handles it itself.
+  syncAgentsBlock(collapsed, cx) {
+    const slide = shared("sidebar.slide");
+    if (!cx || (slide && typeof slide.until === "number" && Date.now() < slide.until)) return;
+    const node = find(layout(), "agents");
+    if (!node) return;
+    const hide = collapsed && !node.hidden;
+    const show = !collapsed && node.hidden && shared("sidebar.railHidAgents");
+    if (!hide && !show) return;
+    cx.timer.after(0, () => {
+      run(hide ? "layout.hide" : "layout.show", { id: "agents" });
+      setShared("sidebar.railHidAgents", hide);
+    });
+  }
+
+  render(cx) {
     const t = theme();
     const collapsed = narrow();
+    this.syncAgentsBlock(collapsed, cx);
     const palette = ["ansi6", "ansi3", "ansi4", "ansi5", "ansi2", "ansi1"];
     const sp = spaces();
     const ids = new Set(sp.map(p => p.id));
@@ -565,7 +755,7 @@ export default class Spaces extends View {
       this.revealedAt = this.activeAt;
       if (this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
     }
-    return v_flex().size_full().min_h(0).bg(t.chrome).text_size(14.67)
+    return fade(this, v_flex().size_full().min_h(0).bg(t.chrome).text_size(14.67)
       .child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(12.98).text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child("Spaces"))
@@ -575,6 +765,6 @@ export default class Spaces extends View {
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.
         .on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
-        .children(list));
+        .children(list)), cx);
   }
 }

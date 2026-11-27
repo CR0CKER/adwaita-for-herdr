@@ -45,8 +45,8 @@ The theme uses four layers, by how well they survive Herdr updates:
 | `layouts/Adwaita.json` | the window: 47px header rows, frameless single panes, sidebar shade divider, footer 48px, `toast: adwaita-notify` | copy of `main` |
 | `mods/adwaita-tabs` | content header: sidebar toggle at the start (with the slide), flat tabs (11pt, 34px, 9px radius), 34px flat buttons, GNOME window controls from `button-layout` | copy of `tabs` |
 | `mods/adwaita-chrome` | sidebar header (search · centred bold title · ☰; the toggle only on macOS), footer (Add machine; ☰ in the rail), Adwaita icons, `fonts/`, sidebar slide | copy of `workspace-chrome` |
-| `mods/adwaita-spaces` | Spaces list: 36px rows, 9px radius | copy of `spaces` |
-| `mods/adwaita-agents` | Agents list: Files separator on top, 36px rows, sidebar slide, `»` only on macOS | copy of `agents` |
+| `mods/adwaita-spaces` | Spaces list: 36px rows, 9px radius; the whole rail (badges, agents under them, active-agent bar, hover cards, `icons/claude.svg` fixed copy); hides the Agents block when dragged to the rail | copy of `spaces` |
+| `mods/adwaita-agents` | Agents list: Files separator on top, 36px rows; draws nothing on the rail | copy of `agents` |
 | `mods/adwaita-pane` | split-pane header without its line | copy of `pane` |
 | `mods/adwaita-status` | status bar in the terminal colour, no line, no palette hint | copy of `workspace-status` |
 | `mods/adwaita-picker` | Go to… dialog: close button, bold title | copy of `picker` |
@@ -95,12 +95,24 @@ that command.
   surface is opaque unless `window_blur`. Rounded Window Corners Reborn does it instead (allow list:
   `herdr-app`).
 - **Sidebar animation:** layout nodes can't transition. The toggle steps `layout.resize` every
-  16 ms for 250 ms (ease-out cubic) from a `cx.spawn` task, down to 0 and then `layout.hide`
-  (GNOME-style full hide; the layout's sidebar `min` is 0), or `layout.show` at 0 and up to
-  `sidebar.width`. A token stops an older slide (a toggle mid-hide reverses it), and a mid-slide
-  width is never saved. The same code is in adwaita-tabs (the button and keys), adwaita-chrome and
-  adwaita-agents (macOS only). Each step resizes the terminals; on an M1 it looked
-  smooth.
+  16 ms for 250 ms (ease-out cubic) from a `cx.spawn` task, to the 72px rail (the layout's
+  sidebar `min`) or back to `sidebar.width`. The slide in progress is in shared `sidebar.slide`
+  (`{id, to, until}`): a newer toggle stops it, a toggle mid-slide counts from its target, and a
+  mid-slide width is never saved. During the slide the sidebar keeps its open layout:
+  `fade()` in adwaita-chrome, -spaces and -agents puts the content at its open width in a clipping
+  box and moves it with the edge (libadwaita's split views slide their sidebar rather than
+  re-laying it out), so nothing inside re-wraps per frame; letting it reflow had the space list
+  re-truncate every step and switch to the rail halfway. When the edge is within 12px of the rail
+  (`SETTLE_PX`; the ease-out's last ~100 ms) the slide is marked settled and the rail takes over,
+  fading in from 35% so no frame shows an empty sidebar. Filmed at 30 fps (GNOME screencast,
+  edge found per frame): the edge's cadence is unchanged, set by the terminals' reflow. The
+  Agents block is hidden when a fold settles and shown when an unfold starts (`sidebar.railHidAgents` remembers that the rail hid it); adwaita-spaces does the
+  same after a drag of the edge. The toggle code is in adwaita-tabs (the button and keys) and
+  adwaita-chrome (macOS). Each step resizes the terminals; on an M1 it looked smooth.
+- **Hover cards** (`HoverCard`, rail only): anchored `left_center` with `ml(8)`; margins on a
+  card become hover area and swallow clicks on the icons below. A click hides that card until the
+  pointer leaves (`quietCard`). `.transition(prop)` animates later changes, so the active-agent bar
+  appears without one and gets it from the next frame.
 - **Popups need a click to anchor:** `mod.open` of a `kind: "popup"` from the command line shows
   nothing (the ☰ menu); dialogs (`kind: "dialog"`) open fine that way, so test those with
   `herdr-app do mod.open` + `shot`.
@@ -130,7 +142,8 @@ that command.
    layout, settings or keys file.
 5. Light mode without touching the desktop: add `"appearance": "light"` to settings.json, shoot,
    remove it.
-6. To see the rail: `herdr-app do layout.resize '{"id":"sidebar","px":44}'`, shoot, resize back to
+6. To see the rail: `herdr-app do adwaita-tabs.sidebar` (the toggle), shoot, run it again; or
+   `herdr-app do layout.resize '{"id":"sidebar","px":72}'`, shoot, resize back to
    the width it had (`sidebar.width` in `shared.json`, default 268).
 7. Restart the window by quitting it (Ctrl+Q) and opening Herdr from the launcher; terminals keep
    running in herdr-core.
