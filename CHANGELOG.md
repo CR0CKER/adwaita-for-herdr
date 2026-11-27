@@ -4,6 +4,18 @@
 
 First version, built and installed locally.
 
+- 2026-11-27: the side panel runs the window's full height, with its own header bar in the window's
+  top bar (title, Files' ⋮ menu and Back, the window's close button while open); the tab bar's
+  icons end at its edge. Files back on the sidebar
+  grey with the dark shade line, as Changes.
+- 2026-11-27: Files and Changes panels rebuilt the way GNOME Text Editor and Image Viewer build
+  their side panels: icon-only toggles, no panel header, sidebar colour, preferences-page layout;
+  Files as a navigation list with a ⋮ view menu (sort, Show Hidden Files, off by default); Changes
+  as a boxed list, diff card, entry row and pill button, or a status page (`adwaita-changes`, a
+  copy of Herdr's `changes`).
+- 2026-11-27: Files panel, as in the macOS theme: the Files / Changes buttons slide the panel open
+  and shut; sort by name, modified or created; hide dot files (`adwaita-files`, a copy of Herdr's
+  `files`). The panel's minimum width is 1px so the slide can finish.
 - 2026-11-27: dragging, as in the macOS theme: reorder tabs with a visible gap marker, and move an
   agent to another space (or a new one) by dragging its tab, Agents row or rail icon.
 - 2026-11-27: the sidebar toggle (and Ctrl+Shift+B, F9) folds the sidebar to a 72px rail again

@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle, Popup } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, exec, checking, nextCommand } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, exec, checking, nextCommand, props } from "herdr";
 
 // GNOME's button layout ("appmenu:close"): the window controls after the colon, in order.
 const CONTROLS = new Set(["minimize", "maximize", "close"]);
@@ -19,6 +19,54 @@ function find(node, id) {
     if (found) return found;
   }
   return null;
+}
+
+// The side panel (Files, Changes) slides open and shut like the sidebar (250 ms, ease-out cubic,
+// one resize per frame): from a sliver to the width it had (shared "panel.width"), and back, then
+// hidden. Shared "panel.slide" {id, open, show, until} lets adwaita-files keep its open layout
+// meanwhile, and a click mid-slide counts from that slide's width. The layout's panel `min` is 1:
+// Herdr's 280 silently clamps layout.resize, so a close stopped at 280 and then vanished.
+const PANEL_MIN = 1, PANEL_STEPS = 15; // a sliver this thin, so hiding it at the end shows no jump
+// The panel's body and its header (in the window's top bar) are two stacks: switch both.
+function selectPanel(child) {
+  run("layout.select", { stack: "panel-body", child });
+  if (find(layout(), "panel-head")) run("layout.select", { stack: "panel-head", child: `${child}-head` });
+}
+// The Files / Changes button (and the adwaita-tabs.files / .changes commands): open that panel,
+// switch to it if the other one is open, or close it; a click while it closes reopens it.
+function togglePanel(id, cx) {
+  const panel = find(layout(), "panel"), body = find(layout(), "panel-body");
+  const on = panel && !panel.hidden && body?.active === id;
+  const slide = shared("panel.slide");
+  const closing = slide && !slide.show && Date.now() < slide.until;
+  if (on && !closing) slidePanel(false, null, cx);
+  else if (panel && !panel.hidden && !closing) selectPanel(id);
+  else slidePanel(true, id, cx);
+}
+function slidePanel(show, child, cx) {
+  const node = find(layout(), "panel");
+  if (!node) return;
+  const slide = shared("panel.slide");
+  const mid = slide && typeof slide.until === "number" && Date.now() < slide.until;
+  const px = node.size?.px ?? 368;
+  const open = mid ? slide.open : (node.hidden ? (shared("panel.width") ?? px) : px);
+  if (!mid && !node.hidden) setShared("panel.width", px);
+  if (child) selectPanel(child);
+  const from = node.hidden ? PANEL_MIN : px, to = show ? open : PANEL_MIN;
+  const id = `${Date.now()}-${Math.random()}`;
+  setShared("panel.slide", { id, open, show, until: Date.now() + SLIDE_MS + 60 });
+  if (node.hidden) { run("layout.resize", { id: "panel", px: from }); run("layout.show", { id: "panel" }); }
+  for (let i = 1; i <= PANEL_STEPS; i++) {
+    const p = i / PANEL_STEPS, eased = 1 - Math.pow(1 - p, 3);
+    const step = Math.round(from + (to - from) * eased);
+    cx.timer.after(Math.round(SLIDE_MS * p), () => {
+      if (shared("panel.slide")?.id !== id) return; // a newer click took over
+      run("layout.resize", { id: "panel", px: step });
+      if (i < PANEL_STEPS) return;
+      if (!show) { run("layout.hide", { id: "panel" }); run("layout.resize", { id: "panel", px: open }); }
+      setShared("panel.slide", null);
+    });
+  }
 }
 
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
@@ -145,11 +193,19 @@ export default class Tabs extends View {
   init(_props, cx) {
     // keys.json's layout:Adwaita sends "adwaita-tabs.sidebar" (Ctrl+Shift+B, F9): the same
     // toggle as the button, not Herdr's hide-entirely.
-    if (!checking()) cx.spawn(async (acx) => { for (;;) { if (await nextCommand() === "sidebar") toggleSidebar(null, acx); } });
+    // adwaita-tabs.files / .changes toggle those panels as their buttons do.
+    if (!checking()) cx.spawn(async (acx) => {
+      for (;;) {
+        const command = await nextCommand();
+        if (command === "sidebar") toggleSidebar(null, acx);
+        else if (command === "files" || command === "changes") togglePanel(command, acx);
+      }
+    });
     this.controls = ["close"];
     if (!checking()) {
       exec("gsettings", ["get", "org.gnome.desktop.wm.preferences", "button-layout"])
-        .then(r => { if (r.code === 0) { this.controls = endControls(r.stdout); cx.notify(); } })
+        // Shared too: the side panels draw the controls in their headers while open.
+        .then(r => { if (r.code === 0) { this.controls = endControls(r.stdout); setShared("adwaita.controls", this.controls); cx.notify(); } })
         .catch(() => {});
     }
     this.pressed = null;
@@ -199,7 +255,7 @@ export default class Tabs extends View {
         const stored = this.panels[space.id] ?? null, want = enabled.includes(stored) ? stored : null;
         if (want !== now) {
           this.pending = { want, until: Date.now() + 1000 };
-          if (want) { run("layout.select", { stack: "panel-body", child: want }); run("layout.show", { id: "panel" }); }
+          if (want) { selectPanel(want); run("layout.show", { id: "panel" }); }
           else run("layout.hide", { id: "panel" });
           return;
         }
@@ -281,6 +337,13 @@ export default class Tabs extends View {
         .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/adwaita-tabs/window-close-symbolic.svg").size(16))));
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
+    // The side panel runs the window's full height, as GNOME's full-height panes do, so while it's
+    // showing the window controls belong at its header's end, the window's corner. They must not
+    // move while it slides: this bar draws them in a Popup (above the whole window, not clipped to
+    // this bar) pinned to the window's corner, in every state. The panels' headers leave room.
+    const sidePanel = find(root, "panel");
+    const panelPx = sidePanel && !sidePanel.hidden ? (sidePanel.size?.px ?? 0) : 0;
+    const showControls = Boolean(w?.buttons) && this.controls.length > 0;
     // Old saved rails and a dragged-narrow sidebar can be smaller than the window buttons.
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
       ? Math.max(10, (root.traffic_lights[0] + 64) / settings().zoom - (sidebar?.hidden ? 0 : sidebar?.size?.px ?? 0))
@@ -290,13 +353,14 @@ export default class Tabs extends View {
     this.syncPanel(space, panel, body, enabled);
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
-      return h_flex().id(`panel-${id}`).h(26).px(8).gap(5).flex_none().items_center().rounded(6)
-        .text_size(13.54).bg(on ? t.selected : t.chrome).text_color(on ? t.foreground : t.muted)
-        .hover(s => s.bg(t.hover)).on_mouse_down("left", stop)
-        .on_click(() => {
-          if (on) run("layout.hide", { id: "panel" });
-          else { run("layout.select", { stack: "panel-body", child: id }); run("layout.show", { id: "panel" }); }
-        }).child(svg(icon).size(14)).child(label);
+      // An icon-only flat toggle button at the header's end, as GNOME Text Editor's and Loupe's
+      // properties toggles: 34px, 9px corners, filled at 10% of the text colour when on.
+      return h_flex().id(`panel-${id}`).size(34).flex_none().items_center().justify_center().rounded(9)
+        .tooltip(label).bg(alpha(t.foreground, on ? 0.10 : 0)).text_color(t.foreground)
+        .hover(s => s.bg(alpha(t.foreground, on ? 0.13 : 0.07))).active(s => s.bg(alpha(t.foreground, 0.16))).on_mouse_down("left", stop)
+        // The panel slides open and shut (slidePanel); switching between Files and Changes while
+        // it's open stays instant.
+        .on_click((_e, cx) => togglePanel(id, cx)).child(svg(icon).size(16));
     };
     // The content-side header bar is flat: the terminal's own colour, no line below.
     return h_flex().size_full().min_w(0).px(6).pl(lightsPadding).gap(3).items_center().bg(t.background)
@@ -351,8 +415,17 @@ export default class Tabs extends View {
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", svg("mods/adwaita-tabs/tab-new-symbolic.svg").size(16), () => openOverlay({ mod: "adwaita-new-menu", kind: "popup", width: 300, height: 530 })))
-      .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/files/file.svg")))
-      .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/changes/changes.svg")))
-      .when(Boolean(w?.buttons) && this.controls.length > 0, el => el.child(div().w(6).flex_none()).children(this.controls.map(control)));
+      .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/adwaita-chrome/folder.svg")))
+      .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/adwaita-tabs/document-edit-symbolic.svg")))
+      // The controls' room in this bar, until the panel is wide enough to hold them (so this bar's
+      // icons move only once the panel's edge reaches them).
+      .when(showControls, el => el.child(div().flex_none().w(Math.max(0, 6 + this.controls.length * 34 + (this.controls.length - 1) * 3 - panelPx))))
+      // The controls themselves, always in a Popup pinned to the window's top-right corner (this
+      // bar's end plus the panel's width): Herdr keeps a popup a few px inside the window's edges,
+      // the same in every state, so the controls never move, open or closed or mid-slide.
+      .when(showControls, el => el.child(Popup.new("window-controls", div().size(1))
+        // Anchored past the corner, so the clamping alone decides the spot, the same every time.
+        .absolute().right(-panelPx - 40).top(-40).anchor("top_right")
+        .content(h_flex().gap(3).items_center().children(this.controls.map(control)))));
   }
 }

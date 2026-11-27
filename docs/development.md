@@ -47,6 +47,8 @@ The theme uses four layers, by how well they survive Herdr updates:
 | `mods/adwaita-chrome` | sidebar header (search · centred bold title · ☰; the toggle only on macOS), footer (Add machine; ☰ in the rail), Adwaita icons, `fonts/`, sidebar slide | copy of `workspace-chrome` |
 | `mods/adwaita-spaces` | Spaces list: 36px rows, 9px radius; the whole rail (badges, agents under them, active-agent bar, hover cards, `icons/claude.svg` fixed copy); hides the Agents block when dragged to the rail | copy of `spaces` |
 | `mods/adwaita-agents` | Agents list: Files separator on top, 36px rows; draws nothing on the rail; rows are agent-drag sources | copy of `agents` |
+| `mods/adwaita-files` | Files panel as a GNOME end-side panel (no header, navigation list, ⋮ view menu as a `Popover`): sort by name / modified / created (one `find -exec stat` per folder, BSD or GNU `stat`), hide dot files, keeps its open width while the panel slides; 11pt, Adwaita icons | copy of `files` |
+| `mods/adwaita-changes` | Changes panel as a GNOME end-side panel: boxed list, diff card, entry row, pill button, status page (only `render()` differs) | copy of `changes` |
 | `mods/adwaita-pane` | split-pane header without its line | copy of `pane` |
 | `mods/adwaita-status` | status bar in the terminal colour, no line, no palette hint | copy of `workspace-status` |
 | `mods/adwaita-picker` | Go to… dialog: close button, bold title | copy of `picker` |
@@ -109,6 +111,25 @@ that command.
   Agents block is hidden when a fold settles and shown when an unfold starts (`sidebar.railHidAgents` remembers that the rail hid it); adwaita-spaces does the
   same after a drag of the edge. The toggle code is in adwaita-tabs (the button and keys) and
   adwaita-chrome (macOS). Each step resizes the terminals; on an M1 it looked smooth.
+- **Side panel slide** (adwaita-tabs `slidePanel`): Herdr's `panel` column had `min: 280`, which
+  silently clamps `layout.resize` while `layout()` still reports the requested px, so a close
+  stopped at 280 and then vanished; the layout's `min` is 1. adwaita-files keeps the same element
+  structure during and outside the slide (switching it mid-slide rebuilt the list) and reads the
+  open width from shared `panel.slide`.
+- **Full-height side panel:** the layout's `panel` column sits beside `work` at the root: a
+  47px `panel-head` stack (`files-head`, `changes-head`, `window_drag`) over the `panel-body` stack;
+  adwaita-tabs' `selectPanel()` switches both. Each header is the panel's own mod with
+  `props.header` (its `init` returns early, so only the list copy scans). The two copies talk
+  through shared state: `files.sort`, `files.showHidden` (the ⋮ menu), `files.root` (the title),
+  `files.file` (the shown file; Back clears it). Window controls: adwaita-tabs draws them in a `Popup`
+  anchored 40px past the window's corner: Herdr clamps a popup a few px inside the window
+  (measured: the × came 2.4px further in and 1.8px lower than in the tab bar, and offsets didn't
+  move it 1:1), so anchoring past the corner leaves the clamp to place it identically in every
+  state; measured pixel-identical closed, open and in rapid shots mid-slide. `herdr-app shot`
+  works while the window is covered (the GNOME screencast doesn't). The headers keep the controls'
+  room (`adwaita.controls`, GNOME's button layout). `adwaita-tabs.files` / `.changes` toggle the
+  panels as their buttons do (used to test the slide without a click). The layout's
+  `"background": "secondary_sidebar"` names a theme colour of ours, as the divider's `sidebar_border`.
 - **Agent drags:** a source (a tab in adwaita-tabs, an Agents row, a rail icon) puts `{tab, space,
   machine, source, at, label, icon}` in shared `agent.drag` after 10px and clears it 300ms after
   release, so adwaita-spaces (the drop target, `on_window_mouse_up`) reads it first and runs

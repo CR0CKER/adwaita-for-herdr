@@ -40,6 +40,8 @@
     "solid_foreground": "#281b00",
     "selection": "#eedbb2",
     "sidebar_border": "#dbdbdd",
+    "secondary_sidebar": "#f3f3f5",
+    "secondary_sidebar_border": "#e2e2e4",
     "working": "#1c71d8",
     "blocked": "#c88800",
     "done": "#26a269",

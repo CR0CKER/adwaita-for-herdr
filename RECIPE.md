@@ -65,6 +65,44 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 - **Keys (this layout only):** Ctrl+Q quits the window (agents keep running), Ctrl+, Preferences,
   Ctrl+Shift+K Go to…, Ctrl+? Keyboard Shortcuts, Ctrl+Shift+B and F9 the sidebar slide.
 
+- **Side panels (Files, Changes)**, modelled on GNOME Text Editor 49's Document Properties and
+  Loupe 49's Image Properties (an end `AdwOverlaySplitView` below the header and tab bars, no
+  header of its own, an `AdwPreferencesPage` inside):
+  - Toggles: icon-only 34px flat toggle buttons at the tab bar's end (`folder-symbolic`,
+    `document-edit-symbolic`), tooltips "Files" / "Changes", filled 10% when on. They slide the
+    `panel` column from 1px to its width (shared `panel.width`) over 250ms in 15 `layout.resize`
+    steps, and back before `layout.hide`; switching panels while open is instant.
+  - Shell: the `panel` column is the root row's last child, so it runs the window's full height
+    beside `work` (tab bar, terminals, status bar). On top, level with the tab bar, a 47px stack
+    `panel-head` (switched with `panel-body`: `files-head`, `changes-head`, each `window_drag`)
+    holds each panel's header bar, drawn by the panel's own mod with `props.header`: the title
+    bold and centred, the panel's buttons, and room at the end for the window controls. Those
+    never move: adwaita-tabs draws them in a `Popup` anchored past the window's top-right corner
+    (Herdr keeps popups a few px inside the window, the same in every state), open, closed or
+    mid-slide, and keeps their room in the tab bar until the panel is wide enough to take them. It
+    shares GNOME's button layout as `adwaita.controls`. During a slide each header rides the edge
+    at its open width; its title and ⋮ are hidden until the slide ends, then fade in (180ms). Background `#28282c` dark / `#f3f3f5` light (libadwaita's secondary
+    sidebar; the layout sets `secondary_sidebar`), a 1px shade toward the content (`#1a1a1e` /
+    `#e2e2e4`), no corners. Content 6px below the header (Files) or 18px (Changes' first group).
+  - Group headings: bold 14.67px, 34px tall, an optional header-suffix button at the end.
+  - **Files:** header title = the folder's name (the shown file's, with a Back button at the
+    start, while one is open); at its end a ⋮ (`view-more-symbolic`) button opening a
+    240px menu popover (12px corners): "Sort By" (dim bold 12.41px), Name / Modified / Created with
+    radio indicators, a separator, "Show Hidden Files" with a check box (off by default); rows 32px,
+    9px corners, hover 10%. The tree as `.navigation-sidebar` rows: 36px, 9px corners, 6px from the
+    sides, 2px apart, hover 7%, the shown file's row 10%; a 16px expander (`pan-end`/`pan-down`,
+    55%) for folders, 16px icons at 70%, indented 16px per level; dates dim on the right when sorted
+    by date ("19:01", "Yesterday", "25 Nov", "25 Nov 2025"). A file opens as its preview in a card
+    (12px corners, the terminals' background). The sort and Show Hidden Files are shared state
+    (`files.sort`, `files.showHidden`) so the header copy and the list copy agree; `files.root`
+    and `files.file` carry the title and the shown file.
+  - **Changes:** header title "Changes"; "Changed Files" heading with the +/− totals; a boxed list (card: white light, white
+    8% dark, 12px corners, 1px separators at 12%) of 50px action rows: bold coloured status letter,
+    name with its folder dimmed below, +/− counts; hover 4%, pressed 8%, the open one 10%; up to five
+    rows tall, then it scrolls. The diff under a heading (the file's name) in a card on the
+    terminals' background. "Commit": an entry row (50px, an accent ring while typing) and a 34px
+    suggested-action pill button, right-aligned, 50% opacity while disabled. With no changes, no
+    repository or no folder: a compact status page (64px dimmed icon, 20px bold title, dim text).
 - **Dragging:** a press moved 10px starts a drag. Within the tab bar it reorders: the tab dims to
   40%, a 34px popover pill (icon, name) follows the pointer and a 2px accent line marks the gap
   (before or after the tab under the pointer, by its half); release runs `tab.move`. Out of the

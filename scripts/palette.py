@@ -40,9 +40,9 @@ PTYXIS = {
 
 # libadwaita surfaces. fg is (rgb, alpha): light text is rgb(0 0 6 / 80%), dark is white.
 ADW = {
-    "light": dict(window="#fafafb", view="#ffffff", headerbar="#ffffff", sidebar="#ebebed",
+    "light": dict(window="#fafafb", view="#ffffff", headerbar="#ffffff", sidebar="#ebebed", secondary_sidebar="#f3f3f5",
                   popover="#ffffff", dialog="#fafafb", card="#ffffff", fg=("#000006", 0.80)),
-    "dark": dict(window="#222226", view="#1d1d20", headerbar="#2e2e32", sidebar="#2e2e32",
+    "dark": dict(window="#222226", view="#1d1d20", headerbar="#2e2e32", sidebar="#2e2e32", secondary_sidebar="#28282c",
                  popover="#36363a", dialog="#36363a", card=None, fg=("#ffffff", 1.0)),
 }
 STATUS = {  # Adwaita palette: blue_3, yellow_5/4, green_5/4, light_5/dark_1
@@ -131,6 +131,11 @@ def theme(mode, accent, dark_text):
         # the sidebar meets the content with a shade, not a light line. Our own name,
         # used by layouts/adwaita.json's divider.
         "sidebar_border": mix("#000006", 0.36 if mode == "dark" else 0.07, chrome),
+        # libadwaita's secondary sidebar (an end-side sidebar: the Files and Changes panels) and
+        # its border (secondary_sidebar_border_color, same alphas). Our own names, read by
+        # adwaita-files and adwaita-changes.
+        "secondary_sidebar": s["secondary_sidebar"],
+        "secondary_sidebar_border": mix("#000006", 0.36 if mode == "dark" else 0.07, s["secondary_sidebar"]),
         **STATUS[mode],
     }
     return {

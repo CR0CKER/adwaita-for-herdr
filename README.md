@@ -95,6 +95,21 @@ that the layout loads; bold text is then really bold.
   - Resting the pointer on a badge or icon shows a card: name, folder, shortcut (Alt+1–9), agents
     and status.
 
+**Side panels (Files, Changes):** built the way GNOME Text Editor and Image Viewer build theirs.
+- Toggled by icon-only buttons at the end of the tab bar (a folder for Files, a pencil for
+  Changes), sliding open and shut (250 ms, like the sidebar).
+- They run the window's full height, as GNOME's full-height panes do: the tab bar's icons end at the
+  panel's edge. Level with the tab bar, each panel has its own header bar (it drags the window): the
+  title centred, its buttons, and while it's open the window's close button at the corner (back in
+  the tab bar when it closes).
+- libadwaita's secondary sidebar grey with its dark shade line toward the terminals.
+- **Files** lists the folder like GNOME Files' sidebar (36px rows, expander arrows), titled by the
+  folder's name (or the shown file's, with a Back button). Its ⋮ view menu in the header
+  sorts by **Name**, **Modified** or **Created** (newest first, dates as GNOME Files writes them)
+  and has **Show Hidden Files**, off by default as in GNOME. Both are remembered.
+- **Changes** shows the changed files as a boxed list (name, folder, +/− counts), the diff in a card,
+  and a commit entry row with a Commit pill button; with nothing to show, a GNOME status page.
+
 **Dragging:**
 - Drag a tab along the tab bar to reorder it: it dims, a picture of it follows the pointer and an
   accent line marks the gap where it lands.
