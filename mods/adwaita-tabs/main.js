@@ -1,5 +1,5 @@
 import { View, div, svg, image } from "gpui-kit";
-import { h_flex, ScrollHandle } from "gpui-base";
+import { h_flex, ScrollHandle, Popup } from "gpui-base";
 import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, exec, checking, nextCommand } from "herdr";
 
 // GNOME's button layout ("appmenu:close"): the window controls after the colon, in order.
@@ -106,6 +106,41 @@ function toggleSidebar(_e, cx) {
   }
 }
 
+// Drag a tab out of the bar onto a space in the sidebar to move its agent there (adwaita-spaces
+// does the move); within the bar the same drag reorders the tabs. See adwaita-spaces "agent.drag".
+const DRAG_PX = 10, DRAG_CLEAR_MS = 300;
+
+// The dragged agent's picture follows the pointer, whatever the drag started from (this tab bar,
+// the Agents list, the rail). This bar draws it for the whole drag: a Popup is painted above the
+// whole window, not clipped to this bar, so one picture crosses the sidebar without a handover (two
+// mods taking turns flashed at their border). It sits just below and right of the pointer, so the
+// pointer stays over the space it's dropped on; "→ Space" once one is targeted.
+const GHOST_ICONS = { "icons/claude.svg": "mods/adwaita-spaces/icons/claude.svg" };
+// `d`: what's dragged ({label, icon, tint}); `target`: where it would land, if anywhere.
+function dragGhost(t, at, d, target) {
+  if (!d || !at) return null;
+  const pic = !d.icon ? null : GHOST_ICONS[d.icon] ? image(GHOST_ICONS[d.icon]).size(16) : d.tint ? svg(d.icon).size(16).text_color(t.muted) : image(d.icon).size(16);
+  const pill = h_flex().h(34).px(10).gap(7).items_center().rounded(9).text_size(14.67)
+    .bg(t.popover).border_1().border_color(target ? t.accent : t.border).shadow_lg().text_color(t.foreground).opacity(0.95)
+    .when(Boolean(pic), (el) => el.child(pic))
+    .child(div().max_w(170).truncate().child(d.label || "Agent"))
+    .when(Boolean(target?.name), (el) => el.child(div().max_w(140).truncate().text_color(t.accent).child(`→ ${target.name}`)));
+  // The Popup element itself is placed at the pointer (it would otherwise sit in the row layout).
+  return Popup.new("agent-drag-ghost", div().size(1)).absolute().left(at.x + 14).top(at.y + 12).anchor("top_left").content(pill);
+}
+// Where to draw it: the pointer's spot against this bar while a drag is on (an agent drag, or
+// `reordering` tabs within this bar), else null.
+function ghostSpot(e, reordering) {
+  return (shared("agent.drag") || reordering) && e.pressed_button === "left" ? e.local_position : null;
+}
+
+// Where a tab dropped before or after another lands (tab.move's 1-based index), or null when it
+// stays put. `from`, `to`: 0-based places in the space.
+function reorderIndex(from, to, after) {
+  const place = after ? (from < to ? to : to + 1) : (from < to ? to - 1 : to);
+  return place === from ? null : place + 1;
+}
+
 export default class Tabs extends View {
   init(_props, cx) {
     // keys.json's layout:Adwaita sends "adwaita-tabs.sidebar" (Ctrl+Shift+B, F9): the same
@@ -122,6 +157,11 @@ export default class Tabs extends View {
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
     if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
+  }
+
+  // Ends an agent drag shortly after release, so the drop target reads it first.
+  dragClear(src, cx) {
+    cx.timer.after(DRAG_CLEAR_MS, () => { if (shared("agent.drag")?.at === src.at) setShared("agent.drag", null); });
   }
 
   // One tab per wheel notch. A touchpad or smooth-scrolling mouse sends many
@@ -204,14 +244,31 @@ export default class Tabs extends View {
       const lead = panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
       const program = lead?.program;
       const name = label(c, lead);
+      const over = this.overTab?.i === i && this.dragSrc?.reordering && this.dragSrc.tab !== c.id;
       // An AdwTabBar tab: flat, 9px radius; the selected one filled at 10% of the text colour.
-      return h_flex().id(`tab-${c.id}`).h(34).px(10).gap(7).rounded(9).items_center().flex_none().text_size(14.67)  // 11pt, the interface size, as AdwTabBar
+      return h_flex().id(`tab-${c.id}`).relative().h(34).px(10).gap(7).rounded(9).items_center().flex_none().text_size(14.67)  // 11pt, the interface size, as AdwTabBar
         // A rename or status dot on this or an earlier tab can push the active one out.
         .when(i <= active, el => el.on_size_change((_size, cx) => { this.scroll.scroll_to_item(active); cx.notify(); }))
         .bg(c.active ? alpha(t.foreground, 0.10) : alpha(t.foreground, 0)).text_color(c.active ? t.foreground : t.muted)
         .hover(s => s.bg(alpha(t.foreground, c.active ? 0.13 : 0.07)))
-        .on_mouse_down("left", (e, cx) => { cx.stop_propagation(); this.pressed = i; if (e.click_count === 2) run("tab.rename", { id: c.id }); })
+        .on_mouse_down("left", (e, cx) => {
+          cx.stop_propagation(); this.pressed = i;
+          this.dragSrc = { tab: c.id, x: e.position.x, y: e.position.y, started: false, label: name, program };
+          if (e.click_count === 2) run("tab.rename", { id: c.id });
+        })
+        // Being moved: dimmed.
+        .when((this.dragSrc?.started || this.dragSrc?.reordering) && this.dragSrc.tab === c.id, (el) => el.opacity(0.4))
+        // Reordering: the tab under the pointer says which side the dragged one lands on (by half),
+        // shown as an accent line in that gap.
+        .on_mouse_move((e, cx) => {
+          if (!this.dragSrc?.reordering) return;
+          const after = e.local_position.x > e.bounds.width / 2;
+          if (this.overTab?.i !== i || this.overTab.after !== after) { this.overTab = { i, after }; cx.notify(); }
+        })
+        .when(over, (el) => el.child(div().absolute().top(4).bottom(4).w(2).rounded(1).bg(t.accent)
+          .when(this.overTab.after, (d) => d.right(-3)).when(!this.overTab.after, (d) => d.left(-3))))
         .on_mouse_up("left", () => {
+          if (this.dragSrc?.started || this.dragSrc?.reordering) return; // drags end in on_window_mouse_up
           const from = this.pressed; this.pressed = null;
           if (from !== null && from !== i) run("tab.move", { id: shown[from].id, index: space.tabs.findIndex(x => x.id === c.id) + 1 });
           else run("tab.select", { id: c.id });
@@ -247,6 +304,48 @@ export default class Tabs extends View {
       // sidebar hidden, it shows here too.
       .when(w?.platform !== "macos" || !sidebar || sidebar.hidden || (sidebar.size?.px ?? Infinity) < 160, el => el.child(button("sidebar-toggle", svg("mods/adwaita-chrome/sidebar.svg").size(16), toggleSidebar)))
       .on_mouse_up("left", () => { this.pressed = null; })
+      .relative() // the drag picture's spot is placed against the bar
+      .when(Boolean(this.ghostAt && shared("agent.drag")), (el) => el.child(dragGhost(t, this.ghostAt, shared("agent.drag"), shared("agent.dropTarget"))))
+      .when(Boolean(this.ghostAt && !shared("agent.drag") && this.dragSrc?.reordering), (el) => el.child(dragGhost(t, this.ghostAt,
+        { label: this.dragSrc.label, icon: this.dragSrc.program?.icon ?? null, tint: Boolean(this.dragSrc.program?.tint) }, null)))
+      // A tab pressed and dragged out of the bar becomes an agent drag ("agent.drag"); within the
+      // bar, a press moved DRAG_PX reorders tabs (see reorderIndex).
+      .on_window_mouse_move((e, cx) => {
+        const at = ghostSpot(e, this.dragSrc?.reordering); // the drag's picture follows
+        if (at || this.ghostAt) { this.ghostAt = at; cx.notify(); }
+        const src = this.dragSrc;
+        if (!src) return;
+        if (e.pressed_button !== "left") { this.dragSrc = null; if (src.started) this.dragClear(src, cx); cx.notify(); return; }
+        const y = e.local_position.y, out = y < 0 || y > e.bounds.height;
+        if (!src.started && !out && !src.reordering && Math.hypot(e.position.x - src.x, e.position.y - src.y) >= DRAG_PX) {
+          src.reordering = true; this.overTab = null; cx.notify();
+        }
+        if (!src.started && out && src.reordering) { src.reordering = false; this.overTab = null; cx.notify(); }
+        if (!src.started && out && Math.hypot(e.position.x - src.x, e.position.y - src.y) >= DRAG_PX) {
+          const s = spaces().find((x) => (x.tabs ?? []).some((c) => c.id === src.tab));
+          if (!s) return;
+          src.started = true; src.at = Date.now(); this.pressed = null;
+          setShared("agent.drag", { tab: src.tab, space: s.id, machine: s.machine ?? null, source: "tabs", at: src.at,
+            label: src.label, icon: src.program?.icon ?? null, tint: Boolean(src.program?.tint) });
+          cx.notify();
+        }
+      })
+      .on_window_mouse_up("left", (_e, cx) => {
+        if (this.ghostAt) { this.ghostAt = null; cx.notify(); }
+        const src = this.dragSrc;
+        if (!src) return;
+        cx.timer.after(0, (cx) => { if (this.dragSrc === src) this.dragSrc = null; cx.notify(); });
+        if (src.started) this.dragClear(src, cx);
+        // A reorder within the bar lands before or after the tab last under the pointer.
+        const over = this.overTab;
+        this.overTab = null;
+        if (src.reordering && over && shown[over.i]) {
+          const from = space.tabs.findIndex((x) => x.id === src.tab), to = space.tabs.findIndex((x) => x.id === shown[over.i].id);
+          const index = from < 0 || to < 0 ? null : reorderIndex(from, to, over.after);
+          if (index) run("tab.move", { id: src.tab, index });
+        }
+        this.pressed = null;
+      })
       .on_scroll_wheel(e => this.wheel(e))
       .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })

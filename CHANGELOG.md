@@ -4,6 +4,8 @@
 
 First version, built and installed locally.
 
+- 2026-11-27: dragging, as in the macOS theme: reorder tabs with a visible gap marker, and move an
+  agent to another space (or a new one) by dragging its tab, Agents row or rail icon.
 - 2026-11-27: the sidebar toggle (and Ctrl+Shift+B, F9) folds the sidebar to a 72px rail again
   instead of hiding it: space badges with their agents under them on a line in the space's colour,
   a sliding bar for the active agent, a pulsing "needs you", hover cards. The open sidebar moves

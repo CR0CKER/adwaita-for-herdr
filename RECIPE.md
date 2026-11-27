@@ -65,6 +65,14 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 - **Keys (this layout only):** Ctrl+Q quits the window (agents keep running), Ctrl+, Preferences,
   Ctrl+Shift+K Go to…, Ctrl+? Keyboard Shortcuts, Ctrl+Shift+B and F9 the sidebar slide.
 
+- **Dragging:** a press moved 10px starts a drag. Within the tab bar it reorders: the tab dims to
+  40%, a 34px popover pill (icon, name) follows the pointer and a 2px accent line marks the gap
+  (before or after the tab under the pointer, by its half); release runs `tab.move`. Out of the
+  bar, or from an Agents row or a rail icon, it's an agent drag: spaces of the same machine
+  outline in the accent colour (rail: the badge's ring), a dashed "New space" row ends the list,
+  and the pill reads "→ Space". The drop moves the tab with `terminal.park` / `terminal.keep`
+  (running), renames it back and focuses it; a drop within 250ms of the drag's start is ignored.
+
 ## Built from
 
 - `layouts/Adwaita.json`: a copy of Herdr 0.1.18's `main` with root `theme`

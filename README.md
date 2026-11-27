@@ -95,6 +95,13 @@ that the layout loads; bold text is then really bold.
   - Resting the pointer on a badge or icon shows a card: name, folder, shortcut (Alt+1–9), agents
     and status.
 
+**Dragging:**
+- Drag a tab along the tab bar to reorder it: it dims, a picture of it follows the pointer and an
+  accent line marks the gap where it lands.
+- Drag a tab out of the bar, an Agents row or a rail icon onto another space to move that agent
+  there, still running and with its tab's name (split tabs come back side by side). The target
+  space is outlined in the accent colour, and a "New space" row appears at the end of the list.
+
 **Content:**
 - A tab's only terminal fills the content area, like Ptyxis, with no card around it. Split panes get
   12px corners and a softer accent focus ring.

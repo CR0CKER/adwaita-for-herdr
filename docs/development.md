@@ -46,7 +46,7 @@ The theme uses four layers, by how well they survive Herdr updates:
 | `mods/adwaita-tabs` | content header: sidebar toggle at the start (with the slide), flat tabs (11pt, 34px, 9px radius), 34px flat buttons, GNOME window controls from `button-layout` | copy of `tabs` |
 | `mods/adwaita-chrome` | sidebar header (search · centred bold title · ☰; the toggle only on macOS), footer (Add machine; ☰ in the rail), Adwaita icons, `fonts/`, sidebar slide | copy of `workspace-chrome` |
 | `mods/adwaita-spaces` | Spaces list: 36px rows, 9px radius; the whole rail (badges, agents under them, active-agent bar, hover cards, `icons/claude.svg` fixed copy); hides the Agents block when dragged to the rail | copy of `spaces` |
-| `mods/adwaita-agents` | Agents list: Files separator on top, 36px rows; draws nothing on the rail | copy of `agents` |
+| `mods/adwaita-agents` | Agents list: Files separator on top, 36px rows; draws nothing on the rail; rows are agent-drag sources | copy of `agents` |
 | `mods/adwaita-pane` | split-pane header without its line | copy of `pane` |
 | `mods/adwaita-status` | status bar in the terminal colour, no line, no palette hint | copy of `workspace-status` |
 | `mods/adwaita-picker` | Go to… dialog: close button, bold title | copy of `picker` |
@@ -109,6 +109,14 @@ that command.
   Agents block is hidden when a fold settles and shown when an unfold starts (`sidebar.railHidAgents` remembers that the rail hid it); adwaita-spaces does the
   same after a drag of the edge. The toggle code is in adwaita-tabs (the button and keys) and
   adwaita-chrome (macOS). Each step resizes the terminals; on an M1 it looked smooth.
+- **Agent drags:** a source (a tab in adwaita-tabs, an Agents row, a rail icon) puts `{tab, space,
+  machine, source, at, label, icon}` in shared `agent.drag` after 10px and clears it 300ms after
+  release, so adwaita-spaces (the drop target, `on_window_mouse_up`) reads it first and runs
+  `moveTab`: Herdr has no move command, so `terminal.park` each pane, select or create the space,
+  `terminal.keep` them back (`place: "right"` for splits), `tab.rename` / `pane.rename` back, and
+  end a new space's placeholder shell. adwaita-tabs draws the pointer's picture for every drag as
+  one `Popup` (above the whole window, so it never hands over between mods). Only one
+  `on_mouse_move` per element counts: a second replaces the first.
 - **Hover cards** (`HoverCard`, rail only): anchored `left_center` with `ml(8)`; margins on a
   card become hover area and swallow clicks on the icons below. A click hides that card until the
   pointer leaves (`quietCard`). `.transition(prop)` animates later changes, so the active-agent bar
