@@ -37,7 +37,9 @@ function selectPanel(child) {
 // and the adwaita-tabs.chat command.
 function chatSwitch() {
   const tab = spaces().find(s => s.active)?.tabs?.find(t => t.active)?.id;
-  if (tab) openOverlay({ mod: "herdr-chat", kind: "popup", width: 1, height: 1, props: { switch: tab } });
+  // 2x2px, no frame: Herdr reads a size up to 1 as a share of the window (a "1x1" overlay was
+  // window-sized, and its frame drew a grey line across the window during the switch).
+  if (tab) openOverlay({ mod: "herdr-chat", kind: "popup", width: 2, height: 2, frame: "none", props: { switch: tab } });
 }
 
 // The Files / Changes button (and the adwaita-tabs.files / .changes commands): open that panel,

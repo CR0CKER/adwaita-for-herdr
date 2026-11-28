@@ -130,11 +130,20 @@ that command.
   room (`adwaita.controls`, GNOME's button layout). `adwaita-tabs.files` / `.changes` toggle the
   panels as their buttons do (used to test the slide without a click). The layout's
   `"background": "secondary_sidebar"` names a theme colour of ours, as the divider's `sidebar_border`.
-- **herdr-chat** (a separate mod, github.com/CR0CKER/herdr-chat): adwaita-tabs and
-  adwaita-new-menu check for `mods/herdr-chat/mod.json` and only then show the chat toggle and the
-  "Chat with Claude" row; a chat tab is one whose pane is the `herdr-chat` mod (Claude's icon from
-  `adwaita-spaces/icons/claude.svg`). The switch opens herdr-chat as a 1x1 overlay with
-  `{switch: <tab>}`; herdr-chat does the work.
+- **herdr-chat** (a separate mod, github.com/CR0CKER/herdr-chat; its `docs/protocol.md` has the
+  details): adwaita-tabs and adwaita-new-menu check for `mods/herdr-chat/mod.json` and only then
+  show the chat toggle and the "Chat with Claude" row. A chat tab is one whose pane is the
+  `herdr-chat` mod (Claude's icon from `adwaita-spaces/icons/claude.svg`). A chat's Claude Code runs
+  in a herdr-core terminal without a pane, outside `agents()` and `terminals()`, so adwaita-tabs
+  `pollChats()` reads each chat's `status.json` and `meta.json` once a second (one `sh`: files plus
+  `kill -0` on the bridge's pid), turns "done" into "idle" once the chat's tab has been shown since,
+  and shares the list as `herdr-chat.chats`; adwaita-agents and adwaita-spaces list those like
+  agents (no pane: a click runs `tab.select`; no pin, no drag; left out of `setAgentOrder`), and
+  the tab gets a spinner or dot. A chat whose tab has been gone for three polls has its bridge
+  stopped (`hc kill`): closing a tab doesn't end a terminal outside it. The chat toggle opens
+  herdr-chat as an overlay with `{switch: <tab>}`, **2×2 px, `frame: "none"`**: Herdr reads an
+  overlay width or height up to 1 as a share of the window, so "1×1" was window-sized and its frame
+  drew a grey line across the window while the switch worked (found by filming at 60 fps).
 - **Agent drags:** a source (a tab in adwaita-tabs, an Agents row, a rail icon) puts `{tab, space,
   machine, source, at, label, icon}` in shared `agent.drag` after 10px and clears it 300ms after
   release, so adwaita-spaces (the drop target, `on_window_mouse_up`) reads it first and runs

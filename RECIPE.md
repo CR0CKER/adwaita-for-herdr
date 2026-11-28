@@ -111,6 +111,13 @@ close buttons in dialogs, and notifications through GNOME's notification system.
   and the pill reads "→ Space". The drop moves the tab with `terminal.park` / `terminal.keep`
   (running), renames it back and focuses it; a drop within 250ms of the drag's start is ignored.
 
+- **With herdr-chat installed** (a separate mod: Claude Code as a chat): "Chat with Claude" in the
+  + menu (Claude's 16px icon); chat tabs show Claude's icon and a spinner or status dot; a 34px
+  toggle (`chat-message-new-symbolic`, filled 10% on a chat tab) at the tab bar's end, shown on
+  chat tabs and Claude Code tabs, switches between the chat and the terminal app
+  (`adwaita-tabs.chat`); chats are listed in the Agents list and the rail like agents, from the
+  chats' status files, and a click opens the chat's tab.
+
 ## Built from
 
 - `layouts/Adwaita.json`: a copy of Herdr 0.1.18's `main` with root `theme`

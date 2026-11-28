@@ -4,6 +4,9 @@
 
 First version, built and installed locally.
 
+- 2026-11-29: herdr-chat: chats in the Agents list, the rail and the tab's status dot (from the
+  chats' status files); a chat's Claude Code is stopped when its tab is closed; the chat toggle's
+  helper overlay no longer draws a grey line across the window (it was window-sized).
 - 2026-11-28: herdr-chat support when it's installed: "Chat with Claude" in the + menu, Claude's
   icon on chat tabs, a chat/terminal toggle in the tab bar and the `adwaita-tabs.chat` command.
 - 2026-11-27: the side panel runs the window's full height, with its own header bar in the window's
