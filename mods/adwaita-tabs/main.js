@@ -1,6 +1,6 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle, Popup } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, exec, checking, nextCommand, props } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, exec, checking, nextCommand, props, readTextFile, appHome, home, hc } from "herdr";
 
 // GNOME's button layout ("appmenu:close"): the window controls after the colon, in order.
 const CONTROLS = new Set(["minimize", "maximize", "close"]);
@@ -32,6 +32,14 @@ function selectPanel(child) {
   run("layout.select", { stack: "panel-body", child });
   if (find(layout(), "panel-head")) run("layout.select", { stack: "panel-head", child: `${child}-head` });
 }
+// The shown tab as a chat or as Claude Code's terminal app, switched by herdr-chat (if installed:
+// github.com/CR0CKER/herdr-chat), which opens as an invisible overlay to do it. The chat button
+// and the adwaita-tabs.chat command.
+function chatSwitch() {
+  const tab = spaces().find(s => s.active)?.tabs?.find(t => t.active)?.id;
+  if (tab) openOverlay({ mod: "herdr-chat", kind: "popup", width: 1, height: 1, props: { switch: tab } });
+}
+
 // The Files / Changes button (and the adwaita-tabs.files / .changes commands): open that panel,
 // switch to it if the other one is open, or close it; a click while it closes reopens it.
 function togglePanel(id, cx) {
@@ -199,6 +207,7 @@ export default class Tabs extends View {
         const command = await nextCommand();
         if (command === "sidebar") toggleSidebar(null, acx);
         else if (command === "files" || command === "changes") togglePanel(command, acx);
+        else if (command === "chat") chatSwitch();
       }
     });
     this.controls = ["close"];
@@ -210,9 +219,53 @@ export default class Tabs extends View {
     }
     this.pressed = null;
     this.scroll = ScrollHandle.new();
+    readTextFile(`${appHome()}/mods/herdr-chat/mod.json`).then(t => {
+      if (!t) return;
+      this.chatInstalled = true; cx.notify();
+      if (!checking()) { this.pollChats(cx); cx.timer.every(1000, cx => this.pollChats(cx)); }
+    }).catch(() => {});
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
     if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
+  }
+
+  // herdr-chat's chats (github.com/CR0CKER/herdr-chat): their Claude Code runs without a pane, so
+  // Herdr's agent status doesn't reach the tab, the Agents list or the rail. Their bridges write
+  // status.json; this bar (always on screen) reads them once a second, keeps the live ones (bridge
+  // process running, the chat not switched to the terminal), turns "done" into "idle" once the
+  // chat's tab has been shown since (as Herdr does for agents), and shares the list as
+  // "herdr-chat.chats" for adwaita-agents and adwaita-spaces.
+  async pollChats(cx) {
+    const script = 'for d in "$1"/*/; do [ -f "$d/meta.json" ] && [ -f "$d/status.json" ] || continue; ' +
+      'pid=$(sed -n \'s/.*"pid": *\\([0-9]*\\).*/\\1/p\' "$d/status.json"); a=0; [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && a=1; ' +
+      'printf \'%s\\t%s\\t%s\\n\' "$a" "$(tr -d \'\\n\' < "$d/meta.json")" "$(tr -d \'\\n\' < "$d/status.json")"; done';
+    let r;
+    try { r = await exec("sh", ["-c", script, "sh", `${home()}/.local/state/herdr-chat`]); } catch { return; }
+    this.chatSeen ??= {};
+    const shownTab = spaces().find(s => s.active)?.tabs?.find(tb => tb.active)?.id;
+    const chats = [];
+    for (const line of (r.stdout ?? "").split("\n")) {
+      const [alive, metaText, statusText] = line.split("\t");
+      if (alive !== "1") continue;
+      let meta, status;
+      try { meta = JSON.parse(metaText); status = JSON.parse(statusText); } catch { continue; }
+      if (!meta?.tab || meta.mode === "terminal" || status.state === "ended") continue;
+      // Closing a chat's tab doesn't end its parked bridge: once the tab has been gone for three
+      // checks in a row, stop it (Claude Code saves the session; the chat's folder keeps its history).
+      this.chatGone ??= {};
+      if (!spaces().some(sp => (sp.tabs ?? []).some(tb => tb.id === meta.tab))) {
+        this.chatGone[meta.session] = (this.chatGone[meta.session] ?? 0) + 1;
+        if (this.chatGone[meta.session] === 3 && meta.bridge) hc(["kill", meta.bridge]).catch(() => {});
+        continue;
+      }
+      delete this.chatGone[meta.session];
+      if (meta.tab === shownTab) this.chatSeen[meta.session] = status.at;
+      let st = status.state === "error" ? "blocked" : status.state;
+      if (st === "done" && (this.chatSeen[meta.session] ?? 0) >= status.at) st = "idle";
+      chats.push({ session: meta.session, tab: meta.tab, space: meta.space, status: st, kind: status.kind, title: status.title, at: status.at });
+    }
+    const text = JSON.stringify(chats);
+    if (text !== this.chatsText) { this.chatsText = text; setShared("herdr-chat.chats", chats); cx.notify(); }
   }
 
   // Ends an agent drag shortly after release, so the drop target reads it first.
@@ -298,7 +351,12 @@ export default class Tabs extends View {
     };
     const item = (c, i) => {
       const lead = panes().find(p => p.tab === c.id && p.program?.agent) ?? panes().find(p => p.tab === c.id);
-      const program = lead?.program;
+      // A herdr-chat tab (its pane is the chat mod; Claude Code runs without a pane) shows Claude's icon
+      // (the fixed-size copy: Herdr's own says 1em and draws with seams when scaled).
+      const chat = !lead?.program?.icon && panes().some(p => p.tab === c.id && p.mod === "herdr-chat");
+      const program = chat ? { icon: "mods/adwaita-spaces/icons/claude.svg", tint: false } : lead?.program;
+      const chatInfo = (shared("herdr-chat.chats") ?? []).find(ch => ch.tab === c.id);
+      const chatState = chatInfo && ["working", "blocked", "done"].includes(chatInfo.status) && !["working", "blocked", "done"].includes(c.status) ? chatInfo.status : null;
       const name = label(c, lead);
       const over = this.overTab?.i === i && this.dragSrc?.reordering && this.dragSrc.tab !== c.id;
       // An AdwTabBar tab: flat, 9px radius; the selected one filled at 10% of the text colour.
@@ -332,6 +390,10 @@ export default class Tabs extends View {
         .on_mouse_down("right", (_e, cx) => { cx.stop_propagation(); openOverlay({ mod: "menu", kind: "popup", width: 200, props: { tab: "tab", target: { id: c.id, space: space.id } } }); })
         .when(Boolean(program?.icon), el => el.child(program.tint ? svg(program.icon).size(16).text_color(t.muted) : image(program.icon).size(16)))
         .child(div().max_w(170).truncate().child(c.zoomed ? `${name} Z` : name))
+        // A chat's status (herdr-chat.chats, from pollChats): Herdr's own tab status can't see it.
+        .when(Boolean(chatState), el => el.child(chatState === "working"
+          ? svg("mods/adwaita-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)
+          : div().size(6).rounded(3).bg(t[chatState])))
         .when(c.status === "working", el => el.child(svg("mods/adwaita-chrome/spinner.svg").size(12).flex_none().text_color(t.working).spin(900)))
         .when(c.status === "blocked" || c.status === "done", el => el.child(div().size(6).rounded(3).bg(t[c.status])))
         .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/adwaita-tabs/window-close-symbolic.svg").size(16))));
@@ -415,6 +477,18 @@ export default class Tabs extends View {
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", svg("mods/adwaita-tabs/tab-new-symbolic.svg").size(16), () => openOverlay({ mod: "adwaita-new-menu", kind: "popup", width: 300, height: 530 })))
+      // Chat / terminal switch for a Claude Code tab (with herdr-chat installed): filled while it's a chat.
+      .when(Boolean(this.chatInstalled) && Boolean(space), el => {
+        const shown = (space.tabs ?? []).find(tb => tb.active)?.id;
+        const inTab = panes().filter(x => x.tab === shown);
+        const isChat = inTab.some(x => x.mod === "herdr-chat");
+        const isClaude = inTab.some(x => x.terminal && (x.app === "claude-code" || x.program?.key === "claude"));
+        if (!isChat && !isClaude) return el;
+        return el.child(h_flex().id("chat-switch").size(34).flex_none().items_center().justify_center().rounded(9)
+          .tooltip(isChat ? "Show as terminal" : "Show as chat").bg(alpha(t.foreground, isChat ? 0.10 : 0)).text_color(t.foreground)
+          .hover(s => s.bg(alpha(t.foreground, isChat ? 0.13 : 0.07))).active(s => s.bg(alpha(t.foreground, 0.16))).on_mouse_down("left", stop)
+          .on_click(() => chatSwitch()).child(svg("mods/adwaita-tabs/chat-message-new-symbolic.svg").size(16)));
+      })
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/adwaita-chrome/folder.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/adwaita-tabs/document-edit-symbolic.svg")))
       // The controls' room in this bar, until the panel is wide enough to hold them (so this bar's

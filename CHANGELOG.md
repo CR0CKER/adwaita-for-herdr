@@ -4,6 +4,8 @@
 
 First version, built and installed locally.
 
+- 2026-11-28: herdr-chat support when it's installed: "Chat with Claude" in the + menu, Claude's
+  icon on chat tabs, a chat/terminal toggle in the tab bar and the `adwaita-tabs.chat` command.
 - 2026-11-27: the side panel runs the window's full height, with its own header bar in the window's
   top bar (title, Files' ⋮ menu and Back, the window's close button while open); the tab bar's
   icons end at its edge. Files back on the sidebar

@@ -151,6 +151,22 @@ async function until(cx, test, ms = 3000) {
   return test();
 }
 
+// herdr-chat's chats, as adwaita-agents' chatAgents(): their Claude Code runs without a pane, so
+// agents() leaves them out; adwaita-tabs shares their status as "herdr-chat.chats".
+function chatAgents() {
+  const out = [];
+  for (const ch of shared("herdr-chat.chats") ?? []) {
+    const space = spaces().find((sp) => (sp.tabs ?? []).some((tb) => tb.id === ch.tab));
+    if (!space) continue;
+    const tab = space.tabs.find((tb) => tb.id === ch.tab);
+    out.push({ address: `chat:${ch.session}`, pane: null, space: space.id, space_name: space.name, tab: tab.id,
+      tab_name: tab.name, status: ch.status ?? "idle", app: "herdr-chat", title: ch.title || tab.name,
+      pane_name: tab.named ? tab.name : ch.title || null, focused: space.active && tab.active,
+      program: { icon: "mods/adwaita-spaces/icons/claude.svg", name: "Claude", key: "claude", agent: true, tint: false } });
+  }
+  return out;
+}
+
 export default class Spaces extends View {
   init(_props, cx) {
     this.git = {}; // where() -> { name, branch, ahead, behind, repo, linked }, null: not a repo
@@ -708,7 +724,7 @@ export default class Spaces extends View {
   // full sidebar, larger) with its agents directly under it, joined by a line in the space's
   // colour; the separate agents list steps aside on the rail (the toggle hides its block).
   compact({ w, i }, t) {
-    const mine = agents().filter((a) => a.space === w.id);
+    const mine = [...agents(), ...chatAgents()].filter((a) => a.space === w.id);
     const attention = w.status === "blocked" || w.status === "done";
     // The selected space gets a ring around its badge, with a small gap (no grey underlay);
     // the others reserve the same space so nothing shifts. Hover shows a faint ring.
@@ -824,10 +840,11 @@ export default class Spaces extends View {
       .hover((s) => s.bg(t.hover))
       .on_click((_e, cx) => {
         if (Date.now() - (this.dragJustEnded ?? 0) < 200) return; // the end of a drag isn't a click
-        run("pane.focus", { pane: a.pane }); this.quietCard(`agent-card-${a.address}`, cx);
+        a.pane ? run("pane.focus", { pane: a.pane }) : run("tab.select", { id: a.tab }); // a chat opens its tab
+        this.quietCard(`agent-card-${a.address}`, cx);
       })
       // Drag the icon onto another space to move the agent's tab there.
-      .on_mouse_down("left", (e) => { this.dragSrc = { tab: a.tab, x: e.position.x, y: e.position.y, started: false, label: agentName(a), program: a.program }; })
+      .on_mouse_down("left", (e) => { if (a.pane) this.dragSrc = { tab: a.tab, x: e.position.x, y: e.position.y, started: false, label: agentName(a), program: a.program }; })
       .when(this.dragSrc?.started && this.dragSrc.tab === a.tab, (el) => el.opacity(0.4))
       .child(programIcon(a.program, AGENT_ICON, t.foreground) ?? div().text_color(t.muted).child(String(agentName(a))[0] ?? "?"))
       .child(h_flex().absolute().bottom(0).right(0).min_w(15).h(15).px(1).rounded(8).bg(t.chrome)

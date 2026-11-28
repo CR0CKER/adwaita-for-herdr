@@ -83,6 +83,24 @@ const kidStatus = (k, listed) => {
   const s = k.status;
   return s === "error" ? "blocked" : s === "done" ? "idle" : s;
 };
+// herdr-chat's chats (github.com/CR0CKER/herdr-chat): their Claude Code runs without a pane, so
+// agents() leaves them out; adwaita-tabs reads their status files and shares them as
+// "herdr-chat.chats". Shaped like agents() entries, with no pane (a click opens the chat's tab).
+export function chatAgents() {
+  const out = [];
+  for (const ch of shared("herdr-chat.chats") ?? []) {
+    const space = spaces().find((sp) => (sp.tabs ?? []).some((tb) => tb.id === ch.tab));
+    if (!space) continue;
+    const tab = space.tabs.find((tb) => tb.id === ch.tab);
+    out.push({ address: `chat:${ch.session}`, pane: null, space: space.id, space_name: space.name, tab: tab.id,
+      tab_index: space.tabs.indexOf(tab), tab_name: tab.name, status: ch.status ?? "idle", app: "herdr-chat",
+      title: ch.title || tab.name, pane_name: tab.named ? tab.name : ch.title || null,
+      program: { icon: "mods/adwaita-spaces/icons/claude.svg", name: "Claude", key: "claude", agent: true, tint: false },
+      seq: ch.at ?? 0, pinned: false, focused: space.active && tab.active });
+  }
+  return out;
+}
+
 const SORTS = [
   { id: "priority", label: "Priority", icon: "clock" },
   { id: "grouped", label: "Grouped by space", icon: "layers" },
@@ -284,7 +302,7 @@ export default class Agents extends View {
     // nothing there (its block is normally hidden while folded).
     if (collapsed) return fade(this, v_flex().size_full().bg(t.chrome), cx);
     const sort = sortOf();
-    let list = agents();
+    let list = [...agents(), ...chatAgents()];
     this.listed = new Map(list.map((a) => [a.address, a.status]));
     const all = terminals();
     this.migratePins(all);
@@ -306,7 +324,7 @@ export default class Agents extends View {
     const pinned = list.filter((a) => a.pinned);
     const rest = list.filter((a) => !a.pinned);
     list = [...pinned, ...rest];
-    setAgentOrder(list.map((a) => a.address));
+    setAgentOrder(list.filter((a) => a.pane).map((a) => a.address)); // agent.next etc. focus panes: chats have none
 
     const withKids = (a, i) => {
       const subs = collapsed ? [] : this.tree(all, a.address);
@@ -361,7 +379,11 @@ export default class Agents extends View {
     }
 
     const row = (a, i, subs = []) => {
-      const pic = icon(a.program, 16, t.foreground);
+      // A herdr-chat chat (github.com/CR0CKER/herdr-chat): its bridge reports app "herdr-chat". It
+      // shows Claude's icon, and a click opens the chat's tab: focusing the bridge's own pane would
+      // unzoom the chat to show the bridge's status line.
+      const chat = a.app === "herdr-chat" || !a.pane;
+      const pic = chat ? image("mods/adwaita-spaces/icons/claude.svg").w(16).h(16).flex_none() : icon(a.program, 16, t.foreground);
       const more = detail.get(a.address);
       // An agent on another machine (`vps/t7`) says which.
       const machine = a.address.includes("/") ? a.address.split("/")[0] : null;
@@ -405,7 +427,7 @@ export default class Agents extends View {
           else if (this.hovered === a.address) this.hovered = null;
           cx.notify();
         })
-        .on_click(() => { if (Date.now() - (this.dragJustEnded ?? 0) > 200) run("pane.focus", { pane: a.pane }); })
+        .on_click(() => { if (Date.now() - (this.dragJustEnded ?? 0) > 200) chat ? run("tab.select", { id: a.tab }) : run("pane.focus", { pane: a.pane }); })
         // Press and drag the row onto another space to move the agent there.
         .on_mouse_down("left", (e) => { if (a.pane) this.dragSrc = { tab: a.tab, x: e.position.x, y: e.position.y, started: false, label: name, program: a.program }; })
         .when(this.dragSrc?.started && this.dragSrc.tab === a.tab, (el) => el.opacity(0.4))
@@ -420,7 +442,7 @@ export default class Agents extends View {
           .when(full && Boolean(more), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`\u00b7 ${more}`))))
         .when(Boolean(machine), el => el.child(div().text_size(11.28).text_color(t.dim).child(machine)))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
-        .when(this.hovered === a.address, el => el.child(pin))
+        .when(this.hovered === a.address && !chat, el => el.child(pin)) // a chat has no terminal to pin
         .when(this.hovered !== a.address && Boolean(when), el => el.child(div().flex_none().text_size(12.41).text_color(t.dim).child(duration(now - when))))
         .child(this.status(t, a, byPriority && !isPinned));
     };

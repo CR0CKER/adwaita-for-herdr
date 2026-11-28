@@ -2,7 +2,7 @@
 // rows (32px, 6px corners), 11pt text, 16px icons, the same separator.
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, v_flex } from "gpui-base";
-import { theme, spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, keys, shared, setShared } from "herdr";
+import { theme, spaces, panes, knownAgents, run, openOverlay, closeOverlay, props, window, keys, shared, setShared, readTextFile, appHome } from "herdr";
 
 // The last agents each machine reported, shown at once while knownAgents() checks again.
 const KNOWN = "new-menu.agents";
@@ -31,6 +31,8 @@ export default class NewMenu extends View {
     this.agents = shared(KNOWN)?.[where] ?? [];
     this.handle = cx.focus_handle();
     this.handle.focus();
+    // "Chat with Claude" when the herdr-chat mod is installed (github.com/CR0CKER/herdr-chat).
+    readTextFile(`${appHome()}/mods/herdr-chat/mod.json`).then(t => { if (t) { this.chat = true; cx.notify(); } }).catch(() => {});
     cx.spawn(async cx => {
       try {
         this.agents = await knownAgents({ on: machine });
@@ -52,7 +54,7 @@ export default class NewMenu extends View {
     const space = spaces().find(s => s.active);
     const installed = this.agents.filter(a => a.installed);
     const choices = this.failed ? installed : [...installed, ...this.agents.filter(a => !a.installed).slice(0, 2)];
-    return v_flex().min_h(0).w_full().h(Math.min(491, 185 + Math.max(1, choices.length + (this.failed ? 1 : 0)) * 32)).bg(t.popover).p(6).text_size(14.67)
+    return v_flex().min_h(0).w_full().h(Math.min(523, 185 + (this.chat ? 32 : 0) + Math.max(1, choices.length + (this.failed ? 1 : 0)) * 32)).bg(t.popover).p(6).text_size(14.67)
       .id("new-menu").track_focus(this.handle)
       .on_key_down((e) => {
         if (e.modifiers.control || e.modifiers.platform || e.modifiers.alt) return;
@@ -62,6 +64,7 @@ export default class NewMenu extends View {
         run("tab.new", { name: agent.name, space: space?.id, argv: agent.run });
       })
       .child(this.row("terminal", svg("icons/shell.svg").size(16), "Terminal", () => run("tab.new", { space: space?.id }), shortcut("tab.new")))
+      .when(Boolean(this.chat), el => el.child(this.row("chat", image("mods/adwaita-spaces/icons/claude.svg").size(16), "Chat with Claude", () => run("mod.open", { name: "herdr-chat" }), shortcut("mod.open:herdr-chat"))))
       .child(div().px(12).pt(8).pb(4).text_size(12.41).font_bold().text_color(t.dim).child("Start an agent"))
       .child(v_flex().flex_1().min_h(0).overflow_y_scrollbar()
         .children(choices.map((a, i) => this.row(a.key, a.tint ? svg(a.icon).size(16).text_color(t.foreground) : image(a.icon).size(16), a.name,

@@ -110,6 +110,10 @@ that the layout loads; bold text is then really bold.
 - **Changes** shows the changed files as a boxed list (name, folder, +/− counts), the diff in a card,
   and a commit entry row with a Commit pill button; with nothing to show, a GNOME status page.
 
+**Chat (with [herdr-chat](https://github.com/CR0CKER/herdr-chat) installed):** the + menu offers
+"Chat with Claude", chat tabs show Claude's icon, and a toggle in the tab bar switches a Claude Code
+tab between the chat and the terminal app (also `adwaita-tabs.chat`).
+
 **Dragging:**
 - Drag a tab along the tab bar to reorder it: it dims, a picture of it follows the pointer and an
   accent line marks the gap where it lands.
