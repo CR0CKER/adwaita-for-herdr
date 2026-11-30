@@ -96,7 +96,7 @@ export function chatAgents() {
       tab_index: space.tabs.indexOf(tab), tab_name: tab.name, status: ch.status ?? "idle", app: "herdr-chat",
       title: ch.title || tab.name, pane_name: tab.named ? tab.name : ch.title || null,
       program: { icon: "mods/adwaita-spaces/icons/claude.svg", name: "Claude", key: "claude", agent: true, tint: false },
-      seq: ch.at ?? 0, pinned: false, focused: space.active && tab.active });
+      seq: ch.at ?? 0, pinned: false, focused: space.active && tab.active, msg: ch.msg ?? null });
   }
   return out;
 }
@@ -411,10 +411,13 @@ export default class Agents extends View {
       // Without a space header above (priority, pinned) the row names its space.
       const full = byPriority || isPinned;
       const name = full ? a.space_name || label(a) : more ?? (/^\d+$/.test(label(a)) ? a.program?.name || label(a) : label(a));
+      // A waiting chat says what it waits for under its name (herdr-chat's status.json; Herdr's
+      // own agents carry no such line).
+      const waitsFor = a.status === "blocked" && a.msg ? a.msg : null;
       return h_flex()
         .id(`ag-${a.address}`)
         .px(8)
-        .h(36)
+        .h(waitsFor ? 52 : 36)
         .flex_none()
         .rounded(9)
         .items_center()
@@ -437,9 +440,11 @@ export default class Agents extends View {
             this.folded.has(a.address) ? this.folded.delete(a.address) : this.folded.add(a.address);
             cx.notify();
           })).child(pic)))
-        .child(h_flex().flex_1().min_w(0).gap(5).items_center()
-          .child(div().min_w(0).max_w(full && more ? 120 : 200).truncate().text_color(idle ? t.muted : t.foreground).child(name))
-          .when(full && Boolean(more), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`\u00b7 ${more}`))))
+        .child(v_flex().flex_1().min_w(0)
+          .child(h_flex().min_w(0).gap(5).items_center()
+            .child(div().min_w(0).max_w(full && more ? 120 : 200).truncate().text_color(idle ? t.muted : t.foreground).child(name))
+            .when(full && Boolean(more), el => el.child(div().flex_1().min_w(0).truncate().text_color(t.dim).child(`\u00b7 ${more}`))))
+          .when(Boolean(waitsFor), el => el.child(div().min_w(0).truncate().text_size(12.41).text_color(t.dim).child(waitsFor))))
         .when(Boolean(machine), el => el.child(div().text_size(11.28).text_color(t.dim).child(machine)))
         .when(subs.length > 0, el => el.child(fold(a, subs)))
         .when(this.hovered === a.address && !chat, el => el.child(pin)) // a chat has no terminal to pin

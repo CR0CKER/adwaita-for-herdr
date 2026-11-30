@@ -4,6 +4,7 @@
 
 First version, built and installed locally.
 
+- 2026-11-29: a waiting chat says what it waits for under its name in the Agents list.
 - 2026-11-29: herdr-chat: chats in the Agents list, the rail and the tab's status dot (from the
   chats' status files); a chat's Claude Code is stopped when its tab is closed; the chat toggle's
   helper overlay no longer draws a grey line across the window (it was window-sized).

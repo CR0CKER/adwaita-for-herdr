@@ -264,7 +264,9 @@ export default class Tabs extends View {
       if (meta.tab === shownTab) this.chatSeen[meta.session] = status.at;
       let st = status.state === "error" ? "blocked" : status.state;
       if (st === "done" && (this.chatSeen[meta.session] ?? 0) >= status.at) st = "idle";
-      chats.push({ session: meta.session, tab: meta.tab, space: meta.space, status: st, kind: status.kind, title: status.title, at: status.at });
+      // msg: what a waiting chat waits for ("Allow Bash?", a question), for the Agents list.
+      chats.push({ session: meta.session, tab: meta.tab, space: meta.space, status: st, kind: status.kind, title: status.title,
+        msg: st === "blocked" ? status.msg ?? null : null, at: status.at });
     }
     const text = JSON.stringify(chats);
     if (text !== this.chatsText) { this.chatsText = text; setShared("herdr-chat.chats", chats); cx.notify(); }

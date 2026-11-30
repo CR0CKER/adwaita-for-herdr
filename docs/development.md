@@ -139,7 +139,10 @@ that command.
   `kill -0` on the bridge's pid), turns "done" into "idle" once the chat's tab has been shown since,
   and shares the list as `herdr-chat.chats`; adwaita-agents and adwaita-spaces list those like
   agents (no pane: a click runs `tab.select`; no pin, no drag; left out of `setAgentOrder`), and
-  the tab gets a spinner or dot. A chat whose tab has been gone for three polls has its bridge
+  the tab gets a spinner or dot. A waiting chat's `status.json` also has `msg` (what it waits for:
+  "Allow Bash?", a question); the Agents list shows it under the chat's name in a 52px row ("Needs
+  you" is the Priority sort's top section, so it lists every waiting agent and chat already).
+  Herdr's own `agents()` carry no such line. A chat whose tab has been gone for three polls has its bridge
   stopped (`hc kill`): closing a tab doesn't end a terminal outside it. The chat toggle opens
   herdr-chat as an overlay with `{switch: <tab>}`, **2×2 px, `frame: "none"`**: Herdr reads an
   overlay width or height up to 1 as a share of the window, so "1×1" was window-sized and its frame
