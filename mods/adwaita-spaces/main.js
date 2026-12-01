@@ -5,6 +5,32 @@
 
 import { View, div, svg, image } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, HoverCard } from "gpui-base";
+// A GNOME-style overlay scrollbar. Herdr's built-in bar is a flat, square-ended grey slab that
+// can't be styled, so the list scrolls bare (overflow_y_scroll + a ScrollHandle) and this draws
+// libadwaita's overlay indicator over its right edge: 3px, fully rounded, 3px from the edge, the
+// text colour at 20%, shown at once while scrolling and fading out SCROLLER.holdMs after the last
+// scroll. The opacity transition is always on (Herdr animates only changes made while one is in
+// place): quick in, slow out. It has no handlers, so clicks pass through.
+const SCROLLER = { width: 3, inset: 3, min: 28, holdMs: 1000,
+  fadeIn: { duration: 80, easing: "ease-out" }, fadeOut: { duration: 300, easing: "ease-in-out" } };
+function scrollerTouch(view, key, cx) {
+  (view.scrolledAt ??= {})[key] = Date.now();
+  cx.timer.after(16, (cx) => cx.notify()); // the new offset is there on the next frame
+  cx.timer.after(SCROLLER.holdMs + 20, (cx) => cx.notify()); // then fade
+}
+function scroller(view, key, handle, t) {
+  let off, content, viewport;
+  try { off = handle.offset().y; content = handle.content_size().height; viewport = handle.viewport_size().height; } catch { return null; }
+  if (!(viewport > 0) || !(content > viewport + 1)) return null;
+  const track = viewport - SCROLLER.inset * 2;
+  const h = Math.max(SCROLLER.min, (track * viewport) / content);
+  const top = SCROLLER.inset + (track - h) * Math.min(1, Math.max(0, off / (content - viewport)));
+  const shown = Date.now() - (view.scrolledAt?.[key] ?? 0) < SCROLLER.holdMs;
+  return div().id(`scroller-${key}`).absolute().right(SCROLLER.inset).top(top).w(SCROLLER.width).h(h).rounded(SCROLLER.width / 2)
+    .bg(`${String(t.foreground ?? "#000000").slice(0, 7)}33`)
+    .opacity(shown ? 1 : 0).transition("opacity", shown ? SCROLLER.fadeIn : SCROLLER.fadeOut);
+}
+
 import { spaces, agents, machines, panes, terminals, home, run, openOverlay, exec, hc, theme, shared, setShared, watchFolder, window, layout, notify } from "herdr";
 
 function find(node, id) {
@@ -599,11 +625,14 @@ export default class Spaces extends View {
   // Herdr has no move command: terminal.park takes a terminal's pane away (it keeps running), and
   // terminal.keep gives it a new tab in the shown space, named after the terminal; tab.rename then
   // puts the name back. A split tab's panes come back side by side, in order.
+  // A herdr-chat tab has no terminal (its pane is the chat mod; Claude Code runs without a pane):
+  // herdr-chat moves it, opened as an invisible overlay {move, to} (see moveChat).
   moveTab(d, target, cx) {
     cx.spawn(async (cx) => {
       const from = spaces().find((s) => s.id === d.space);
       const tab = from?.tabs?.find((c) => c.id === d.tab);
       const moving = panes().filter((p) => p.tab === d.tab && p.terminal).map((p) => ({ terminal: p.terminal, name: p.name }));
+      if (tab && !moving.length && panes().some((p) => p.tab === d.tab && p.mod === "herdr-chat")) return this.moveChat(d, target, cx);
       if (!tab || !moving.length) return;
       const gone = (m) => !panes().some((p) => p.terminal === m.terminal);
       const shown = (m) => panes().find((p) => p.terminal === m.terminal);
@@ -643,6 +672,32 @@ export default class Spaces extends View {
         notify({ title: "Couldn't move the agent", body: `${String(err?.message ?? err)}. It's still running: ${moving.map((m) => m.terminal).join(", ")} (hc ls).`, level: "error" });
       }
     });
+  }
+
+  // moves a herdr-chat tab: to a new space (made first; its own first shell ends once the chat is
+  // there) or an existing one. herdr-chat (from 2026-12-01) opens the chat's new tab and closes the
+  // old one.
+  async moveChat(d, target, cx) {
+    try {
+      let space = target, placeholder = null;
+      if (target === "new") {
+        const known = new Set(spaces().map((s) => s.id));
+        run("space.new", { machine: d.machine ?? "", focus: true });
+        if (!(await until(cx, () => spaces().some((s) => !known.has(s.id) && s.tabs?.length)))) throw new Error("no new space");
+        const made = spaces().find((s) => !known.has(s.id));
+        space = made.id;
+        await until(cx, () => panes().some((p) => p.tab === made.tabs[0].id && p.terminal));
+        placeholder = panes().find((p) => p.tab === made.tabs[0].id && p.terminal)?.terminal ?? null;
+      }
+      openOverlay({ mod: "herdr-chat", kind: "popup", width: 2, height: 2, frame: "none", props: { move: d.tab, to: space } });
+      if (!(await until(cx, () => !spaces().some((s) => (s.tabs ?? []).some((c) => c.id === d.tab)), 8000))) return; // herdr-chat says why
+      if (placeholder && (await until(cx, () => terminals().some((x) => x.address === placeholder && x.state === "live"), 5000))) {
+        await cx.sleep(300);
+        run("terminal.kill", { terminal: placeholder });
+      }
+    } catch (err) {
+      notify({ title: "Couldn't move the chat", body: String(err?.message ?? err), level: "error" });
+    }
   }
 
   // the "New space" drop row, shown only while an agent is dragged.
@@ -922,13 +977,17 @@ export default class Spaces extends View {
         .when(!collapsed, el => el.child("Spaces"))
         .child(div().id("space-new").size(26).flex_none().flex().items_center().justify_center().rounded(9).hover(s => s.bg(t.hover).text_color(t.foreground))
           .on_click(() => run("space.new")).child(svg("mods/adwaita-chrome/plus.svg").size(16))))
-      .child(v_flex().flex_1().min_h(0).px(collapsed ? 0 : 8).pb(14).overflow_y_scrollbar().mode("always").track_scroll(this.scroll)
+      // The list scrolls bare; the GNOME-style scroller is drawn over it (see scroller). No bottom
+      // padding in the open sidebar: it made a list that fits scroll by 14px (and so show a bar).
+      .child(div().relative().flex_1().min_h(0).child(v_flex().id("spaces-list").size_full().px(collapsed ? 0 : 8).when(collapsed, (el) => el.pb(14)).overflow_y_scroll().track_scroll(this.scroll)
+        .on_scroll_wheel((_e, cx) => scrollerTouch(this, "spaces", cx))
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.
         .on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })
         .on_mouse_up("left", (_e, cx) => { this.pressed = null; cx.notify(); })
         // Agent drags (see moveTab).
         .on_window_mouse_move((e, cx) => this.dragMove(e, cx))
         .on_window_mouse_up("left", (_e, cx) => this.dragEnd(cx))
-        .children(list)), cx);
+        .children(list))
+        .child(scroller(this, "spaces", this.scroll, t) ?? div())), cx);
   }
 }

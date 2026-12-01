@@ -1,6 +1,34 @@
 import { View, div, svg, image } from "gpui-kit";
 import { h_flex, ScrollHandle, Popup } from "gpui-base";
-import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, exec, checking, nextCommand, props, readTextFile, appHome, home, hc } from "herdr";
+import { spaces, panes, run, openOverlay, theme, window, shared, setShared, layout, settings, exec, checking, nextCommand, props, readTextFile, appHome, home, hc, notify, focused, watchFolder } from "herdr";
+
+// herdr-chat's chats, one line per chat whose bridge runs: "<meta.json>\t<status.json>". Pure sh
+// (read, parameter expansion, the kill builtin): no process per chat, so ended chats, which pile
+// up in the folder, cost next to nothing each second. Both files are one JSON line.
+const CHATS_SCRIPT = 'k=\'"pid": \'; for d in "$1"/*/; do [ -f "$d/meta.json" ] && [ -f "$d/status.json" ] || continue; ' +
+  'IFS= read -r st < "$d/status.json" || [ -n "$st" ] || continue; ' +
+  'pid=${st#*"$k"}; [ "$pid" = "$st" ] && continue; pid=${pid%%[!0-9]*}; ' +
+  '[ -n "$pid" ] && kill -0 "$pid" 2>/dev/null || continue; ' +
+  'IFS= read -r m < "$d/meta.json" || [ -n "$m" ] || continue; ' +
+  'printf \'%s\\t%s\\n\' "$m" "$st"; done';
+
+// The chats CHATS_SCRIPT printed, as { meta, status }; lines that don't parse are left out.
+export function parseChats(stdout) {
+  const out = [];
+  for (const line of String(stdout ?? "").split("\n")) {
+    const [metaText, statusText] = line.split("\t");
+    try { out.push({ meta: JSON.parse(metaText), status: JSON.parse(statusText) }); } catch { /* not a chat */ }
+  }
+  return out;
+}
+
+// Whether a chat's tab is "here", "gone" or "unknown" in `list` (spaces()). Gone only when its
+// space is one this window has and no space here holds the tab: a chat in a space this window
+// doesn't show (another window, another machine) is unknown, and its bridge is left alone.
+export function chatTab(meta, list) {
+  if ((list ?? []).some(sp => (sp.tabs ?? []).some(tb => tb.id === meta?.tab))) return "here";
+  return meta?.space && (list ?? []).some(sp => sp.id === meta.space) ? "gone" : "unknown";
+}
 
 // GNOME's button layout ("appmenu:close"): the window controls after the colon, in order.
 const CONTROLS = new Set(["minimize", "maximize", "close"]);
@@ -199,8 +227,78 @@ function reorderIndex(from, to, after) {
   return place === from ? null : place + 1;
 }
 
+// Extra header-bar buttons from other mods, listed in the user's own `tab-buttons.json` in Herdr's
+// config folder (not part of this layout, so reinstalling keeps it), as in the macOS theme:
+//   [{ "mod": "my-mod", "label": "Do it", "icon": "mods/my-mod/icon.svg", "tooltip": "…" }]
+// A click opens that mod as an invisible 1×1 window with props {terminal, pane, tab, space, cwd}
+// of the focused terminal; the mod does its work and closes itself (`closeOverlay(props().overlay)`).
+// An entry with "panel": true is a side panel instead, like Files and Changes: its mod gets a block
+// `panel-<mod>` in the layout's panel-body stack, and a header `panel-<mod>-head` in panel-head
+// (this mod with props.panelHead: the entry's label centred, as Files' header), both added with
+// layout.set when missing, so they come back after a reinstall; its button slides the panel open on it.
+const BUTTONS_FILE = "tab-buttons.json";
+const panelId = (b) => `panel-${b.mod}`;
+
+export function parseButtons(text) {
+  try {
+    const list = JSON.parse(text ?? "[]");
+    return Array.isArray(list) ? list.filter(b => b && typeof b.mod === "string" && b.mod) : [];
+  } catch { return []; }
+}
+
+// Adds missing panel blocks to `tree` (a copy of the live layout, so the person's sizes and hidden
+// states are kept; layout.set alone would fall back to the file's); true if it added any.
+export function addPanels(tree, entries) {
+  const body = find(tree, "panel-body"), head = find(tree, "panel-head");
+  if (!body || !Array.isArray(body.children)) return false;
+  let added = false;
+  for (const b of entries.filter((x) => x.panel)) {
+    if (!body.children.some((c) => c.id === panelId(b))) {
+      body.children.push({ id: panelId(b), type: "block", content: { mod: b.mod } });
+      added = true;
+    }
+    if (Array.isArray(head?.children) && !head.children.some((c) => c.id === `${panelId(b)}-head`)) {
+      head.children.push({ id: `${panelId(b)}-head`, type: "block", window_drag: true,
+        content: { mod: "adwaita-tabs", props: { panelHead: { title: typeof b.label === "string" && b.label ? b.label : b.mod } } } });
+      added = true;
+    }
+  }
+  return added;
+}
+function ensurePanels(entries, tried) {
+  const want = entries.filter((b) => b.panel && !tried.has(b.mod));
+  if (!want.length) return;
+  for (const b of want) tried.add(b.mod);
+  const tree = JSON.parse(JSON.stringify(layout() ?? null));
+  if (addPanels(tree, want)) run("layout.set", { layout: tree });
+}
+
+function runButton(b) {
+  const f = focused() ?? {};
+  openOverlay({ mod: b.mod, kind: "window", frame: "none", width: 1, height: 1, at: { x: 0, y: 0 },
+    props: { terminal: f.terminal ?? null, pane: f.pane ?? null, tab: f.tab ?? null, space: f.space ?? null, cwd: f.cwd ?? null } });
+}
+
+// A tab-buttons.json panel's header bar, in the window's top bar (panel-head), as Files' header:
+// the title centred and bold, hidden while the panel slides; room for the window controls at the
+// end while the panel is open (adwaita-tabs' main copy draws them).
+function panelHeader(t, title) {
+  const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
+  const line = t.secondary_sidebar_border ?? (dark ? "#1a1a1e" : "#e2e2e4");
+  const slide = shared("panel.slide"), px = find(layout(), "panel")?.size?.px;
+  const sliding = Boolean(slide) && Date.now() < slide.until && typeof px === "number" && px < slide.open;
+  return h_flex().relative().size_full().min_w(0).items_center().border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)
+    .child(div().absolute().left(0).right(0).top(0).bottom(0).flex().items_center().justify_center().px(90)
+      .child(div().max_w_full().truncate().font_bold().opacity(sliding ? 0 : 1).transition("opacity", { duration: 180, easing: "ease-out" }).child(title)));
+}
+
 export default class Tabs extends View {
   init(_props, cx) {
+    if (props()?.panelHead) {
+      // Redraw once a slide ends, so the title fades back in.
+      cx.timer.every(250, (cx) => { if (shared("panel.slide") || this.wasSliding) { this.wasSliding = Boolean(shared("panel.slide")); cx.notify(); } });
+      return;
+    }
     // keys.json's layout:Adwaita sends "adwaita-tabs.sidebar" (Ctrl+Shift+B, F9): the same
     // toggle as the button, not Herdr's hide-entirely.
     // adwaita-tabs.files / .changes toggle those panels as their buttons do.
@@ -229,6 +327,19 @@ export default class Tabs extends View {
     try { this.panels = JSON.parse(localStorage.getItem("panels") ?? "{}"); } catch { this.panels = {}; }
     if (!this.panels || typeof this.panels !== "object" || Array.isArray(this.panels)) this.panels = {};
     this.swipe = { acc: 0, steps: 0, at: 0, last: 0 };
+    // Extra buttons and panels (see BUTTONS_FILE); reread when the file changes.
+    this.extraButtons = [];
+    if (!checking()) cx.spawn(async (cx) => {
+      const file = `${appHome()}/${BUTTONS_FILE}`;
+      for (;;) {
+        this.extraButtons = parseButtons(await readTextFile(file).catch(() => null));
+        ensurePanels(this.extraButtons, this.panelsTried ??= new Set());
+        cx.notify();
+        let batch;
+        do batch = await watchFolder(appHome());
+        while (batch.length && !batch.some(p => p === file || p === appHome() || p === `${appHome()}/`));
+      }
+    });
   }
 
   // herdr-chat's chats (github.com/CR0CKER/herdr-chat): their Claude Code runs without a pane, so
@@ -238,26 +349,25 @@ export default class Tabs extends View {
   // chat's tab has been shown since (as Herdr does for agents), and shares the list as
   // "herdr-chat.chats" for adwaita-agents and adwaita-spaces.
   async pollChats(cx) {
-    const script = 'for d in "$1"/*/; do [ -f "$d/meta.json" ] && [ -f "$d/status.json" ] || continue; ' +
-      'pid=$(sed -n \'s/.*"pid": *\\([0-9]*\\).*/\\1/p\' "$d/status.json"); a=0; [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null && a=1; ' +
-      'printf \'%s\\t%s\\t%s\\n\' "$a" "$(tr -d \'\\n\' < "$d/meta.json")" "$(tr -d \'\\n\' < "$d/status.json")"; done';
     let r;
-    try { r = await exec("sh", ["-c", script, "sh", `${home()}/.local/state/herdr-chat`]); } catch { return; }
+    try { r = await exec("sh", ["-c", CHATS_SCRIPT, "sh", `${home()}/.local/state/herdr-chat`]); } catch { return; }
     this.chatSeen ??= {};
+    this.chatGone ??= {};
     const shownTab = spaces().find(s => s.active)?.tabs?.find(tb => tb.active)?.id;
     const chats = [];
-    for (const line of (r.stdout ?? "").split("\n")) {
-      const [alive, metaText, statusText] = line.split("\t");
-      if (alive !== "1") continue;
-      let meta, status;
-      try { meta = JSON.parse(metaText); status = JSON.parse(statusText); } catch { continue; }
-      if (!meta?.tab || meta.mode === "terminal" || status.state === "ended") continue;
-      // Closing a chat's tab doesn't end its parked bridge: once the tab has been gone for three
-      // checks in a row, stop it (Claude Code saves the session; the chat's folder keeps its history).
-      this.chatGone ??= {};
-      if (!spaces().some(sp => (sp.tabs ?? []).some(tb => tb.id === meta.tab))) {
+    for (const { meta, status } of parseChats(r.stdout)) {
+      if (!meta?.tab || meta.mode === "terminal" || status?.state === "ended") continue;
+      // Closing a chat's tab doesn't end its parked bridge: once the tab has been gone from its
+      // space for three checks in a row, stop it (Claude Code saves the session; the chat's folder
+      // keeps its history) and say so. A chat in a space this window doesn't show is left alone.
+      const where = chatTab(meta, spaces());
+      if (where === "unknown") continue;
+      if (where === "gone") {
         this.chatGone[meta.session] = (this.chatGone[meta.session] ?? 0) + 1;
-        if (this.chatGone[meta.session] === 3 && meta.bridge) hc(["kill", meta.bridge]).catch(() => {});
+        if (this.chatGone[meta.session] === 3 && meta.bridge) {
+          hc(["kill", meta.bridge]).catch(() => {});
+          notify({ title: "Chat ended", body: `${status.title || "A chat"}: its tab was closed, so its Claude Code was stopped.`, level: "info" });
+        }
         continue;
       }
       delete this.chatGone[meta.session];
@@ -330,6 +440,7 @@ export default class Tabs extends View {
 
   render() {
     const t = theme();
+    if (props()?.panelHead) return panelHeader(t, props().panelHead.title ?? "");
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
     const active = shown.findIndex(tab => tab.active);
@@ -416,7 +527,9 @@ export default class Tabs extends View {
       : 6;  // libadwaita's header bar padding, as on the sidebar's header
     const panel = find(root, "panel"), body = find(root, "panel-body");
     const enabled = shared("workspace.panels") ?? ["files", "changes"];
-    this.syncPanel(space, panel, body, enabled);
+    // Panels from tab-buttons.json (those whose block is in the layout) count as panels too.
+    const customPanels = (this.extraButtons ?? []).filter((b) => b.panel && (body?.children ?? []).some((c) => c.id === panelId(b)));
+    this.syncPanel(space, panel, body, [...enabled, ...customPanels.map(panelId)]);
     const panelButton = (id, label, icon) => {
       const on = panel && !panel.hidden && body?.active === id;
       // An icon-only flat toggle button at the header's end, as GNOME Text Editor's and Loupe's
@@ -477,7 +590,7 @@ export default class Tabs extends View {
         this.pressed = null;
       })
       .on_scroll_wheel(e => this.wheel(e))
-      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().track_scroll(this.scroll)
+      .child(h_flex().id("tab-scroll").flex_1().min_w(0).h_full().items_center().gap(3).overflow_x_scrollbar().mode("scrolling").track_scroll(this.scroll) // the bar only while scrolling
         .on_size_change((_size, cx) => { if (active >= 0) { this.scroll.scroll_to_item(active); cx.notify(); } })
         .children(shown.map(item)))
       .child(button("tab-new", svg("mods/adwaita-tabs/tab-new-symbolic.svg").size(16), () => openOverlay({ mod: "adwaita-new-menu", kind: "popup", width: 300, height: 530 })))
@@ -495,6 +608,20 @@ export default class Tabs extends View {
       })
       .when(enabled.includes("files"), el => el.child(panelButton("files", "Files", "mods/adwaita-chrome/folder.svg")))
       .when(enabled.includes("changes"), el => el.child(panelButton("changes", "Changes", "mods/adwaita-tabs/document-edit-symbolic.svg")))
+      .children(customPanels.map((b) => panelButton(panelId(b), b.label ?? b.mod, b.icon ?? "mods/adwaita-chrome/files.svg")))
+      // tab-buttons.json buttons: flat 34px icon buttons (the tooltip, or else the label, on hover);
+      // one without an icon keeps its label so it isn't blank.
+      .children((this.extraButtons ?? []).filter((b) => !b.panel).map((b, i) => {
+        const icon = typeof b.icon === "string" && b.icon ? b.icon : null;
+        const label = typeof b.label === "string" && b.label ? b.label : null;
+        const tip = typeof b.tooltip === "string" && b.tooltip ? b.tooltip : label;
+        return h_flex().id(`extra-${i}-${b.mod}`).h(34).flex_none().items_center().justify_center().rounded(9)
+          .when(Boolean(icon), el => el.w(34)).when(!icon, el => el.px(12))
+          .text_color(t.foreground).hover(s => s.bg(alpha(t.foreground, 0.07))).active(s => s.bg(alpha(t.foreground, 0.16)))
+          .on_mouse_down("left", stop).on_click(() => runButton(b))
+          .when(Boolean(tip), el => el.tooltip(tip))
+          .child(icon ? svg(icon).size(16) : label ?? b.mod);
+      }))
       // The controls' room in this bar, until the panel is wide enough to hold them (so this bar's
       // icons move only once the panel's edge reaches them).
       .when(showControls, el => el.child(div().flex_none().w(Math.max(0, 6 + this.controls.length * 34 + (this.controls.length - 1) * 3 - panelPx))))

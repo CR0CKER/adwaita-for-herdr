@@ -4,7 +4,34 @@
 // slides open or shut (adwaita-tabs, shared "panel.slide") the list keeps its open width and rides
 // the panel's edge instead of re-wrapping every frame. 11pt text, Adwaita icons.
 import { View, div, svg } from "gpui-kit";
-import { v_flex, h_flex, Editor, EditorState, Popover } from "gpui-base";
+import { v_flex, h_flex, Editor, EditorState, Popover, ScrollHandle } from "gpui-base";
+
+// A GNOME-style overlay scrollbar. Herdr's built-in bar is a flat, square-ended grey slab that
+// can't be styled, so the list scrolls bare (overflow_y_scroll + a ScrollHandle) and this draws
+// libadwaita's overlay indicator over its right edge: 3px, fully rounded, 3px from the edge, the
+// text colour at 20%, shown at once while scrolling and fading out SCROLLER.holdMs after the last
+// scroll. The opacity transition is always on (Herdr animates only changes made while one is in
+// place): quick in, slow out. It has no handlers, so clicks pass through.
+const SCROLLER = { width: 3, inset: 3, min: 28, holdMs: 1000,
+  fadeIn: { duration: 80, easing: "ease-out" }, fadeOut: { duration: 300, easing: "ease-in-out" } };
+function scrollerTouch(view, key, cx) {
+  (view.scrolledAt ??= {})[key] = Date.now();
+  cx.timer.after(16, (cx) => cx.notify()); // the new offset is there on the next frame
+  cx.timer.after(SCROLLER.holdMs + 20, (cx) => cx.notify()); // then fade
+}
+function scroller(view, key, handle, t) {
+  let off, content, viewport;
+  try { off = handle.offset().y; content = handle.content_size().height; viewport = handle.viewport_size().height; } catch { return null; }
+  if (!(viewport > 0) || !(content > viewport + 1)) return null;
+  const track = viewport - SCROLLER.inset * 2;
+  const h = Math.max(SCROLLER.min, (track * viewport) / content);
+  const top = SCROLLER.inset + (track - h) * Math.min(1, Math.max(0, off / (content - viewport)));
+  const shown = Date.now() - (view.scrolledAt?.[key] ?? 0) < SCROLLER.holdMs;
+  return div().id(`scroller-${key}`).absolute().right(SCROLLER.inset).top(top).w(SCROLLER.width).h(h).rounded(SCROLLER.width / 2)
+    .bg(`${String(t.foreground ?? "#000000").slice(0, 7)}33`)
+    .opacity(shown ? 1 : 0).transition("opacity", shown ? SCROLLER.fadeIn : SCROLLER.fadeOut);
+}
+
 import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, shared, setShared, layout, props, run } from "herdr";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
@@ -186,6 +213,7 @@ async function directory(path, on) {
 export default class Files extends View {
   init(_props, cx) {
     if (props()?.header) return; // the top-bar copy only draws the header (see header())
+    this.scroll = ScrollHandle.new(); // for the GNOME-style scroller
     this.saved = new Map();
     this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.marks = {};
     this.refresh(cx);
@@ -367,7 +395,12 @@ export default class Files extends View {
       out.push(h_flex().id(`file-${path}`).h(36).flex_none().pl(8 + depth * 16).pr(8).gap(8).items_center().rounded(9).cursor_pointer()
         .when(this.file === path, el => el.bg(tint(t.foreground, 0.10)))
         .hover(s => s.bg(tint(t.foreground, this.file === path ? 0.13 : 0.07)))
-        .on_click((_e, cx) => entry.dir ? this.toggle(path, cx) : this.show(path, cx))
+        // A row drags as its file or folder. Herdr's drag reaches terminals only (they type the path);
+        // herdr-chat can't hear it, so the pressed row is also shared under "herdr-chat.panel-drag"
+        // and the chat takes a release over it as the drop. A click (released on the row) clears it.
+        .drag_paths([`${this.root}/${path}`], { on: this.on ?? null })
+        .on_mouse_down("left", () => setShared("herdr-chat.panel-drag", { paths: [`${this.root}/${path}`], on: this.on ?? null, at: Date.now() }))
+        .on_click((_e, cx) => { setShared("herdr-chat.panel-drag", null); entry.dir ? this.toggle(path, cx) : this.show(path, cx); })
         .child(entry.dir ? svg(`mods/adwaita-chrome/chevron-${open ? "down" : "right"}.svg`).size(16).flex_none().text_color(tint(t.foreground, 0.55)) : div().w(16).flex_none())
         .child(svg(`mods/adwaita-chrome/${entry.dir ? "folder" : "file-text"}.svg`).size(16).flex_none().text_color(tint(t.foreground, 0.70)))
         .child(div().flex_1().min_w(0).truncate().child(entry.name))
@@ -490,10 +523,13 @@ export default class Files extends View {
             .child(this.code
               ? Editor.new(this.code).font_family(font.font_family).text_size(font.font_size).size_full()
               : div().p(12).text_color(t.dim).child(this.fileError || "Loading file…")))
-      : v_flex().id("files-tree").flex_1().min_h(0).overflow_y_scrollbar().pt(6).pb(24)
+      // The tree scrolls bare; the GNOME-style scroller is drawn over it (see scroller).
+      : div().relative().flex_1().min_h(0).child(v_flex().id("files-tree").size_full().overflow_y_scroll().track_scroll(this.scroll).pt(6).pb(24)
+          .on_scroll_wheel((_e, cx) => scrollerTouch(this, "files", cx))
           .child(v_flex().px(6).gap(2).children(this.rows("", 0, [], t)))
           .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(caption(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
-          .when(this.limited, el => el.child(caption("File list limited to 500 entries per folder and 5,000 total")));
+          .when(this.limited, el => el.child(caption("File list limited to 500 entries per folder and 5,000 total"))))
+          .child(scroller(this, "files", this.scroll, t) ?? div());
     return v_flex().id("files").size_full().min_h(0).overflow_hidden().bg(bg).border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)
       .child(page);
   }
