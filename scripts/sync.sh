@@ -30,7 +30,6 @@ for f in sorted((repo / "mods").glob("*/mod.json")):
 PY
 }
 
-changed=0
 while read -r kind name clone ver; do
   if [ "$kind" = layouts ]; then old="$REPO/upstream/$ver/layouts/$name.json"; new="$HOME_DIR/layouts/$name.json"
   elif [[ $name == frame/* ]]; then old="$REPO/upstream/$ver/$name"; new="$HOME_DIR/$name"  # a copy of Herdr's own screen
@@ -40,7 +39,6 @@ while read -r kind name clone ver; do
   if d=$(diff -ru -x 'gpui-kit.d.ts' -x 'herdr.d.ts' "$old" "$new"); then
     echo "== $(basename "$clone"): $name unchanged $ver -> $NOW (bump cloned_from.version)"
   else
-    changed=1
     echo "== $(basename "$clone"): $name changed $ver -> $NOW"
     echo "$d"
   fi

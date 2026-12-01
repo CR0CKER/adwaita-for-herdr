@@ -71,7 +71,7 @@ PY
 }
 
 if [ "$MODE" = remove ]; then
-  command -v herdr-app >/dev/null && herdr-app do layout.switch '{"name":"main"}' >/dev/null 2>&1 || true
+  command -v herdr-app >/dev/null && herdr-app 'do' layout.switch '{"name":"main"}' >/dev/null 2>&1 || true
   items | while read -r rel; do rm -rf -- "${HOME_DIR:?}/$rel"; echo "removed $rel"; done
   settings unset
   keys unset
@@ -90,7 +90,7 @@ done
 # The layout carries its theme and fonts; older installs set them in settings.json: remove those.
 settings unset
 keys set
-command -v herdr-app >/dev/null && herdr-app do layout.switch '{"name":"Adwaita"}' >/dev/null 2>&1 || true
+command -v herdr-app >/dev/null && herdr-app 'do' layout.switch '{"name":"Adwaita"}' >/dev/null 2>&1 || true
 sleep 1
 for e in "$HOME_DIR"/keys.error "$HOME_DIR"/*.error "$HOME_DIR"/layouts/*.error; do
   [ -e "$e" ] && { echo "Herdr reported a problem in $e:" >&2; cat "$e" >&2; exit 1; }

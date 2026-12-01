@@ -1,0 +1,7 @@
+# Lint gate for the scripts in scripts/ (CI and locally: uvx ruff check scripts).
+line-length = 130
+target-version = "py39"
+
+[lint]
+select = ["E", "F", "W", "B", "S"]
+ignore = ["E501"]  # long lines: the house style

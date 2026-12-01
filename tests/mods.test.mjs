@@ -1,0 +1,155 @@
+// Tests for the mods' logic (node --test tests/). The mods import Herdr's modules, which only exist
+// inside Herdr: load() reads a mod's main.js, drops its imports, defines each imported name as an
+// inert stand-in (or one from `stubs`), and exports the inner names a test asks for.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync, mkdtempSync, mkdirSync, rmSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { join, dirname } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+
+async function load(mod, names, stubs = {}) {
+  const source = readFileSync(join(here, "..", "mods", mod, "main.js"), "utf8");
+  const imported = [...source.matchAll(/^import\s*\{([\s\S]*?)\}\s*from/gm)]
+    .flatMap((m) => m[1].split(",").map((x) => x.trim()).filter(Boolean));
+  globalThis.__stubs = stubs;
+  const head = imported.map((n) => n === "View" ? "class View {}"
+    : `const ${n} = (...a) => (globalThis.__stubs.${n} ?? (() => undefined))(...a);`).join("\n");
+  const body = source.replace(/^import[\s\S]*?from\s+"[^"]+";\s*$/gm, "");
+  const dir = mkdtempSync(join(tmpdir(), "adwaita-herdr-test-"));
+  const path = join(dir, "main.mjs");
+  const own = names.filter((n) => !new RegExp(`^export (function|const) ${n}\\b`, "m").test(body));
+  writeFileSync(path, `${head}\nglobalThis.localStorage ??= { getItem: () => null, setItem() {}, removeItem() {} };\n${body}\n${own.length ? `export { ${own.join(", ")} };` : ""}`);
+  try { return await import(path); } finally { rmSync(dir, { recursive: true }); }
+}
+
+// ---- adwaita-tabs: herdr-chat's chats, tab-buttons.json -------------------------------------
+
+const tabs = await load("adwaita-tabs", ["CHATS_SCRIPT", "parseChats", "chatTab", "parseButtons", "addPanels", "endControls", "reorderIndex"]);
+
+test("a chat whose tab is in a space here is here", () => {
+  assert.equal(tabs.chatTab({ space: "s1", tab: "t1" }, [{ id: "s1", tabs: [{ id: "t1" }] }]), "here");
+});
+
+test("a chat whose space is here but whose tab is not is gone", () => {
+  assert.equal(tabs.chatTab({ space: "s1", tab: "t1" }, [{ id: "s1", tabs: [{ id: "t2" }] }]), "gone");
+});
+
+test("a chat in a space this window doesn't show is unknown, never gone", () => {
+  assert.equal(tabs.chatTab({ space: "other", tab: "t1" }, [{ id: "s1", tabs: [] }]), "unknown");
+  assert.equal(tabs.chatTab({ tab: "t1" }, [{ id: "s1", tabs: [] }]), "unknown");
+  assert.equal(tabs.chatTab({ space: "s1", tab: "t1" }, []), "unknown");
+});
+
+test("a chat moved to another space here is still here", () => {
+  assert.equal(tabs.chatTab({ space: "s1", tab: "t1" }, [{ id: "s1", tabs: [] }, { id: "s2", tabs: [{ id: "t1" }] }]), "here");
+});
+
+test("parseChats reads meta and status, skipping what doesn't parse", () => {
+  const out = tabs.parseChats('{"tab":"t1"}\t{"state":"idle","pid":1}\nnot json\tx\n\n');
+  assert.deepEqual(out, [{ meta: { tab: "t1" }, status: { state: "idle", pid: 1 } }]);
+});
+
+test("the chats script lists live bridges only, without a process per chat", () => {
+  const root = mkdtempSync(join(tmpdir(), "herdr-chat-state-"));
+  try {
+    const chat = (name, status, meta = { session: name, tab: `t-${name}` }) => {
+      mkdirSync(join(root, name));
+      writeFileSync(join(root, name, "meta.json"), JSON.stringify(meta));
+      // As the bridge writes it: json.dump, one line, ": " between key and value.
+      writeFileSync(join(root, name, "status.json"), JSON.stringify(status).replace(/":/g, '": '));
+    };
+    const dead = spawnSync("sh", ["-c", "exit 0"]).pid; // finished: its pid no longer runs
+    chat("live", { state: "idle", pid: process.pid, at: 1 });
+    chat("dead", { state: "ended", pid: dead, at: 1 });
+    chat("nopid", { state: "idle", at: 1 });
+    mkdirSync(join(root, "empty"));
+    const out = execFileSync("sh", ["-c", tabs.CHATS_SCRIPT, "sh", root], { encoding: "utf8" });
+    assert.deepEqual(tabs.parseChats(out).map((c) => c.meta.session), ["live"]);
+    assert.equal(tabs.parseChats(out)[0].status.pid, process.pid);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
+test("the chats script finds nothing in a missing folder", () => {
+  const out = execFileSync("sh", ["-c", tabs.CHATS_SCRIPT, "sh", "/nonexistent/herdr-chat"], { encoding: "utf8" });
+  assert.deepEqual(tabs.parseChats(out), []);
+});
+
+test("tab buttons need a mod name; anything else reads as none", () => {
+  assert.deepEqual(tabs.parseButtons('[{"mod":"files"},{"mod":""},{"x":1},null]'), [{ mod: "files" }]);
+  assert.deepEqual(tabs.parseButtons("{not json"), []);
+  assert.deepEqual(tabs.parseButtons(null), []);
+});
+
+test("a panel entry gets a body block and a header block, once", () => {
+  const tree = { id: "root", children: [{ id: "panel", children: [
+    { id: "panel-head", type: "stack", children: [{ id: "files-head" }] },
+    { id: "panel-body", type: "stack", children: [{ id: "files" }] }] }] };
+  const entries = [{ mod: "notes", panel: true, label: "Notes" }, { mod: "run-it" }];
+  assert.equal(tabs.addPanels(tree, entries), true);
+  const [head, body] = tree.children[0].children;
+  assert.deepEqual(body.children.map((c) => c.id), ["files", "panel-notes"]);
+  assert.deepEqual(head.children.map((c) => c.id), ["files-head", "panel-notes-head"]);
+  assert.deepEqual(head.children[1].content, { mod: "adwaita-tabs", props: { panelHead: { title: "Notes" } } });
+  assert.equal(tabs.addPanels(tree, entries), false);
+});
+
+test("a layout without panel-body gets no panels", () => {
+  assert.equal(tabs.addPanels({ id: "root", children: [] }, [{ mod: "notes", panel: true }]), false);
+});
+
+test("GNOME's button layout gives the window controls after the colon", () => {
+  assert.deepEqual(tabs.endControls("'appmenu:close'\n"), ["close"]);
+  assert.deepEqual(tabs.endControls("'close,minimize:appmenu'"), []);
+  assert.deepEqual(tabs.endControls("'icon:minimize,maximize,close'"), ["minimize", "maximize", "close"]);
+});
+
+test("a tab dropped on its own side of a neighbour stays put", () => {
+  assert.equal(tabs.reorderIndex(0, 1, false), null);
+  assert.equal(tabs.reorderIndex(0, 1, true), 2);
+  assert.equal(tabs.reorderIndex(2, 0, false), 1);
+});
+
+// ---- adwaita-notify: the detached click handler -------------------------------------------------
+
+const notifyMod = await load("adwaita-notify", ["WAIT_FOR_CLICK"]);
+
+test("a clicked notification runs its action with the title and body never in the script", () => {
+  const bin = mkdtempSync(join(tmpdir(), "adwaita-notify-bin-"));
+  try {
+    // notify-send reports the click; herdr-app prints what it was asked to do.
+    writeFileSync(join(bin, "notify-send"), "#!/bin/sh\necho default\n", { mode: 0o755 });
+    writeFileSync(join(bin, "herdr-app"), "#!/bin/sh\nprintf '%s|' \"$@\"\n", { mode: 0o755 });
+    const title = "$(touch /tmp/adwaita-x) `id`", body = "it's ; rm -rf ~";
+    const out = execFileSync("sh", ["-c", notifyMod.WAIT_FOR_CLICK, "sh", title, body, "agent.focus", '{"id":"a1"}', "-u", "normal"],
+      { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}` } });
+    assert.equal(out, 'do|agent.focus|{"id":"a1"}|');
+  } finally {
+    rmSync(bin, { recursive: true });
+  }
+});
+
+// ---- adwaita-files: sorting and dates -----------------------------------------------------------
+
+const files = await load("adwaita-files", ["sortEntries", "shortDate"], { shared: () => undefined });
+
+test("by name, folders come first; by date, newest first", () => {
+  const list = () => [{ name: "b", dir: false, modified: 3 }, { name: "a", dir: false, modified: 1 }, { name: "z", dir: true, modified: 2 }];
+  assert.deepEqual(files.sortEntries(list(), "name").map((e) => e.name), ["z", "a", "b"]);
+  assert.deepEqual(files.sortEntries(list(), "modified").map((e) => e.name), ["b", "z", "a"]);
+});
+
+test("a date today shows its time, yesterday its word, this year its day, else its year too", () => {
+  const now = new Date();
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 9, 5);
+  assert.equal(files.shortDate(today.getTime() / 1000), "09:05");
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12);
+  assert.equal(files.shortDate(yesterday.getTime() / 1000), "Yesterday");
+  assert.equal(files.shortDate(new Date(2001, 0, 2).getTime() / 1000), "2 Jan 2001");
+  assert.equal(files.shortDate(0), "");
+});
