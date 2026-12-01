@@ -4,6 +4,19 @@
 
 First version, built and installed locally.
 
+- 2026-12-01 (ported from the macOS theme): a closed chat's Claude Code is stopped only when its tab
+  is gone from a space this window shows, with a notification; chats in other windows or on other
+  machines were stopped too. The once-a-second chat check runs no process per chat.
+- 2026-12-01: a herdr-chat tab dropped on a space (or "New space") moves there; the drop did
+  nothing, as a chat tab has no terminal to park. Needs herdr-chat from 2026-12-01.
+- 2026-12-01: files and folders drag out of the Files panel onto a terminal (Herdr types the path)
+  or a herdr-chat chat (an @ reference).
+- 2026-12-01: extra tab bar buttons and side panels from the user's own `tab-buttons.json`.
+- 2026-12-01: libadwaita-style overlay scrollbars in the Spaces and Agents lists and the Files tree;
+  the tab strip's bar shows only while scrolling; the open Spaces list no longer scrolls by 14px
+  when it fits.
+- 2026-12-01: tests for the mods' logic (`tests/mods.test.mjs`) and CI (those tests, ruff on
+  `scripts/`, shellcheck); `install.sh` and `sync.sh` pass shellcheck. README: date, badges, Tests.
 - 2026-11-29: a waiting chat says what it waits for under its name in the Agents list.
 - 2026-11-29: herdr-chat: chats in the Agents list, the rail and the tab's status dot (from the
   chats' status files); a chat's Claude Code is stopped when its tab is closed; the chat toggle's

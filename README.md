@@ -1,5 +1,10 @@
 # Adwaita for Herdr
 
+Last updated: 2026-12-01
+
+[![CI](https://github.com/CR0CKER/adwaita-for-herdr/actions/workflows/ci.yml/badge.svg)](https://github.com/CR0CKER/adwaita-for-herdr/actions/workflows/ci.yml)
+[![License: Apache-2.0](https://img.shields.io/github/license/CR0CKER/adwaita-for-herdr)](LICENSE)
+
 Makes the [Herdr](https://herdr.dev) desktop app look like a GNOME app: libadwaita's colours in light
 and dark, Ptyxis' terminal colours, Adwaita Sans and Adwaita Mono, flat GNOME header bars, GNOME's
 window controls and Adwaita icons. It belongs with Adwaita for
@@ -76,6 +81,8 @@ that the layout loads; bold text is then really bold.
 - GNOME Files-sized rows: 36px, 9px corners.
 - Adwaita symbolic icons in place of Herdr's for search, the sidebar toggle, settings, add, folders,
   computers and the rest that have an Adwaita counterpart.
+- Lists scroll with libadwaita's overlay scrollbar: a thin rounded bar that shows while you scroll
+  and fades out after, in the Spaces and Agents lists and the Files tree.
 - GNOME Files' separator between Spaces and Agents; no other lines. The sidebar meets the content
   with libadwaita's sidebar shade.
 - The sidebar toggle sits at the start of the content header bar, as in libadwaita's split views
@@ -107,12 +114,33 @@ that the layout loads; bold text is then really bold.
   folder's name (or the shown file's, with a Back button). Its ⋮ view menu in the header
   sorts by **Name**, **Modified** or **Created** (newest first, dates as GNOME Files writes them)
   and has **Show Hidden Files**, off by default as in GNOME. Both are remembered.
+  **Drag** a file or folder out of the list onto a terminal (Herdr types its path) or onto a
+  herdr-chat chat (an @ reference in the message).
 - **Changes** shows the changed files as a boxed list (name, folder, +/− counts), the diff in a card,
   and a commit entry row with a Commit pill button; with nothing to show, a GNOME status page.
 
 **Chat (with [herdr-chat](https://github.com/CR0CKER/herdr-chat) installed):** the + menu offers
 "Chat with Claude", chat tabs show Claude's icon, and a toggle in the tab bar switches a Claude Code
-tab between the chat and the terminal app (also `adwaita-tabs.chat`).
+tab between the chat and the terminal app (also `adwaita-tabs.chat`). Chats show in the Agents list
+and on the rail like agents. Dragging a chat tab onto another space moves it there. Closing a
+chat's tab stops its Claude Code (the session is saved) and a notification says so; chats in other
+windows or on other machines are left running. Moving chats and dropping files on them need
+herdr-chat from 2026-12-01 on.
+
+**Your own buttons:** list other mods in `~/.config/herdr-app/tab-buttons.json` and each gets a
+flat icon button at the tab bar's end. The file is yours, so reinstalling the layout keeps it.
+
+```json
+[
+  { "mod": "my-mod", "label": "Do it", "icon": "mods/my-mod/icon.svg", "tooltip": "Do it now" },
+  { "mod": "my-panel", "label": "Notes", "icon": "mods/my-panel/icon.svg", "panel": true }
+]
+```
+
+A click opens that mod as an invisible 1×1 window with the focused terminal's `terminal`, `pane`,
+`tab`, `space` and `cwd` in its props; the mod does its work and closes itself. An entry with
+`"panel": true` is a side panel instead, next to Files and Changes: its button slides the panel
+open on that mod, with a header bar titled by its `label`.
 
 **Dragging:**
 - Drag a tab along the tab bar to reorder it: it dims, a picture of it follows the pointer and an
@@ -158,6 +186,17 @@ the shortcuts (Ctrl+,, Ctrl+Shift+K, Ctrl+?).
   has no GNOME equivalent; the command is in the notification's text instead.
 - **Interface text** is 11pt in the parts this theme copies (sidebar, tabs, status bar, ☰ menu and
   the four dialogs). Herdr's other menus and dialogs and the Files and Changes panels keep 13px.
+
+## Tests
+
+The mods' logic has tests (`tests/mods.test.mjs`, Node 20 or later), and the scripts are linted.
+CI runs all three on every push and pull request:
+
+```bash
+node --test tests/mods.test.mjs
+uvx ruff check scripts
+shellcheck scripts/*.sh
+```
 
 ## Updating
 

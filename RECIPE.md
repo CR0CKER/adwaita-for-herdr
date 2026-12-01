@@ -116,7 +116,17 @@ close buttons in dialogs, and notifications through GNOME's notification system.
   toggle (`chat-message-new-symbolic`, filled 10% on a chat tab) at the tab bar's end, shown on
   chat tabs and Claude Code tabs, switches between the chat and the terminal app
   (`adwaita-tabs.chat`); chats are listed in the Agents list and the rail like agents, from the
-  chats' status files, and a click opens the chat's tab.
+  chats' status files, and a click opens the chat's tab. `adwaita-tabs` reads the status files
+  once a second with one `sh` (no process per chat) and stops a chat's bridge (`hc kill`, with a
+  notification) only when the chat's space is one this window shows and its tab has been gone for
+  three checks. A chat tab dropped on a space is moved by herdr-chat (an invisible overlay with
+  props `{move, to}`); a Files row drags as its path (`drag_paths`) and is also shared as
+  `herdr-chat.panel-drag` for a chat to take as an @ reference.
+- **tab-buttons.json** (the user's, in Herdr's config folder; watched): each `{mod, label, icon,
+  tooltip}` is a 34px flat button at the tab bar's end that opens `mod` as a 1×1 frameless window
+  with the focused terminal in its props. With `"panel": true`, `adwaita-tabs` adds `panel-<mod>`
+  to `panel-body` and `panel-<mod>-head` (itself, `props.panelHead.title`) to `panel-head` with
+  `layout.set` from the live tree, and its button slides the panel open on it.
 
 ## Built from
 
@@ -142,14 +152,22 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 - Programs run: `adwaita-tabs` runs `gsettings get org.gnome.desktop.wm.preferences button-layout`
   once at start; `adwaita-notify` runs `sh -c 'command -v notify-send'` once, then `notify-send`
   (detached with `setsid` when the notification has an action, which then runs `herdr-app do`).
-  Nothing reaches the network or reads files outside the mods' own folders.
+  Nothing reaches the network. Outside the mods' own folders it reads only `tab-buttons.json` in
+  Herdr's config folder and, with herdr-chat installed, `~/.local/state/herdr-chat/*/{meta,status}.json`.
 - Herdr functions: `theme`, `layout`, `window`, `spaces`, `agents`, `panes`, `keys`, `updates`,
   `settings`, `shared`/`setShared`, `run`, `openOverlay`/`closeOverlay`, `exec`, `notify` (via
-  `toast`), `props`, `checking`, `appHome`; commands `layout.resize`, `mod.open`, `app.palette`,
+  `toast`), `props`, `checking`, `appHome`, `focused`, `readTextFile`, `watchFolder`; commands `layout.set`, `layout.resize`, `mod.open`, `app.palette`,
   `app.whats_new`, `app.quit`, `window.close|minimize|maximize`, plus everything the copied mods
   already ran.
 
 ## Watch out
+
+- **Scrollbars:** `overflow_y_scrollbar` paints a flat, square-ended bar that can't be styled. The
+  Spaces and Agents lists and the Files tree scroll bare (`overflow_y_scroll` + `ScrollHandle`) and
+  draw libadwaita's overlay indicator from `offset()` / `content_size()` / `viewport_size()`: 3px,
+  rounded, 3px in, text colour at 20%, shown on `on_scroll_wheel`, faded out 1s later. Keep its
+  opacity `transition` on in every frame; added only in the hiding frame it didn't animate. The
+  open Spaces list has no bottom padding: 14px of it made a list that fits scroll.
 
 - **Copy, don't symlink:** Herdr's file watcher doesn't follow symlinks.
 - **Variable fonts render Regular only:** without the static Bold/SemiBold files bold text isn't
