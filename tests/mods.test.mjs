@@ -153,3 +153,17 @@ test("a date today shows its time, yesterday its word, this year its day, else i
   assert.equal(files.shortDate(new Date(2001, 0, 2).getTime() / 1000), "2 Jan 2001");
   assert.equal(files.shortDate(0), "");
 });
+
+// ---- adwaita-status: the agents count -------------------------------------------------------------
+// herdr-chat's chats run Claude Code without a pane, so agents() leaves them out; the status bar
+// counted 0 agents while a chat worked (2026-12-02). Chats come from adwaita-tabs' shared list.
+
+const status = await load("adwaita-status", ["agentCounts"]);
+
+test("the status bar counts Herdr's agents and the chats whose tabs are open", () => {
+  const sp = [{ id: "s1", tabs: [{ id: "t1" }, { id: "t2" }] }];
+  const agents = [{ status: "working" }, { status: "blocked" }];
+  const chats = [{ tab: "t1", status: "working" }, { tab: "t2", status: "blocked" }, { tab: "gone", status: "blocked" }];
+  assert.deepEqual(status.agentCounts(agents, chats, sp), { total: 4, needs: 2 });
+  assert.deepEqual(status.agentCounts([], null, sp), { total: 0, needs: 0 });
+});
