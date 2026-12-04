@@ -280,16 +280,18 @@ function runButton(b) {
 }
 
 // The side panels' style (Files, Changes), published as shared "panel.style" for panel mods from
-// tab-buttons.json, which this layout can't restyle (2026-12-04, herdr-inbox): libadwaita's secondary
-// sidebar colour and its 1px shade toward the content (as adwaita-files' panel() and adwaita-changes
-// draw them), the text sizes (11pt, 10pt, 9pt), and the .navigation-sidebar rows. A mod that reads
+// tab-buttons.json, which this layout can't restyle (2026-12-04, herdr-inbox): libadwaita's sidebar
+// colour and its 1px shade toward the content, as the left sidebar (and adwaita-files' panel() and
+// adwaita-changes), the text sizes (11pt, 10pt, 9pt), and the .navigation-sidebar rows. A mod that reads
 // it draws itself to match; one that doesn't keeps its own look.
 export function panelStyle(t) {
   const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
   return {
     look: "adwaita",
-    bg: t.secondary_sidebar ?? (dark ? "#28282c" : "#f3f3f5"),
-    line: t.secondary_sidebar_border ?? (dark ? "#1a1a1e" : "#e2e2e4"),
+    // The sidebar colour, as the left sidebar: the panels are top-level sidebars at the window's end
+    // (libadwaita keeps the secondary colour for a sidebar nested in a content pane; 2026-12-05).
+    bg: t.chrome ?? (dark ? "#2e2e32" : "#ebebed"),
+    line: t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd"),
     text: 14.67, caption: 13.54, small: 12.41,
     row: { radius: 9, hover: 0.04, padX: 8 },
     // As the left sidebar: rows' text 16px in from the edge, its section headings ("Agents"), the
@@ -306,7 +308,7 @@ export function panelStyle(t) {
 // end while the panel is open (adwaita-tabs' main copy draws them).
 function panelHeader(t, title) {
   const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
-  const line = t.secondary_sidebar_border ?? (dark ? "#1a1a1e" : "#e2e2e4");
+  const line = t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd");
   const slide = shared("panel.slide"), px = find(layout(), "panel")?.size?.px;
   const sliding = Boolean(slide) && Date.now() < slide.until && typeof px === "number" && px < slide.open;
   return h_flex().relative().size_full().min_w(0).items_center().border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)

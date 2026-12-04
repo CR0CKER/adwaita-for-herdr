@@ -207,7 +207,7 @@
       "min": 1,
       "max": 900,
       "hidden": true,
-      "background": "secondary_sidebar"
+      "background": "chrome"
     }
   ],
   "background": "canvas",

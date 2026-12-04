@@ -485,7 +485,7 @@ export default class Files extends View {
   // the press so it doesn't start a window drag.
   header(t, cx) {
     const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
-    const line = t.secondary_sidebar_border ?? (dark ? "#1a1a1e" : "#e2e2e4");
+    const line = t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd");
     const file = shared("files.file") ?? null;
     const stop = (_e, cx) => cx.stop_propagation();
     const menu = Popover.new("files-view-menu").anchor("top_right")
@@ -510,10 +510,11 @@ export default class Files extends View {
   }
 
   panel(t, font) {
-    // libadwaita's secondary sidebar colour (the panel sits beside the left sidebar) and its dark
-    // 1px shade toward the content (secondary_sidebar_border_color), as adwaita-changes.
+    // libadwaita's sidebar colour and its dark 1px shade toward the content (sidebar_border_color), as
+    // the left sidebar and adwaita-changes: the panel is a top-level sidebar at the window's end, not
+    // one nested in the content (that one would take the secondary sidebar colour; 2026-12-05).
     const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
-    const bg = t.secondary_sidebar ?? (dark ? "#28282c" : "#f3f3f5"), line = t.secondary_sidebar_border ?? (dark ? "#1a1a1e" : "#e2e2e4");
+    const bg = t.chrome ?? (dark ? "#2e2e32" : "#ebebed"), line = t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd");
     const caption = (text) => div().px(12).pt(6).text_size(13.54).text_color(t.dim).child(text);
     // The page: 24px above and below, the list rows 6px from the panel's sides (.navigation-sidebar).
     const page = this.file

@@ -131,9 +131,9 @@ def theme(mode, accent, dark_text):
         # the sidebar meets the content with a shade, not a light line. Our own name,
         # used by layouts/adwaita.json's divider.
         "sidebar_border": mix("#000006", 0.36 if mode == "dark" else 0.07, chrome),
-        # libadwaita's secondary sidebar (an end-side sidebar: the Files and Changes panels) and
-        # its border (secondary_sidebar_border_color, same alphas). Our own names, read by
-        # adwaita-files and adwaita-changes.
+        # libadwaita's secondary sidebar and its border (secondary_sidebar_border_color, same
+        # alphas). Our own names; no longer read since 2026-12-05: the side panels are top-level
+        # sidebars at the window's end and take the sidebar colour (chrome, sidebar_border).
         "secondary_sidebar": s["secondary_sidebar"],
         "secondary_sidebar_border": mix("#000006", 0.36 if mode == "dark" else 0.07, s["secondary_sidebar"]),
         **STATUS[mode],

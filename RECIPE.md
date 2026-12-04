@@ -81,9 +81,10 @@ close buttons in dialogs, and notifications through GNOME's notification system.
     (Herdr keeps popups a few px inside the window, the same in every state), open, closed or
     mid-slide, and keeps their room in the tab bar until the panel is wide enough to take them. It
     shares GNOME's button layout as `adwaita.controls`. During a slide each header rides the edge
-    at its open width; its title and ⋮ are hidden until the slide ends, then fade in (180ms). Background `#28282c` dark / `#f3f3f5` light (libadwaita's secondary
-    sidebar; the layout sets `secondary_sidebar`), a 1px shade toward the content (`#1a1a1e` /
-    `#e2e2e4`), no corners. Content 6px below the header (Files) or 18px (Changes' first group).
+    at its open width; its title and ⋮ are hidden until the slide ends, then fade in (180ms). Background `#2e2e32` dark / `#ebebed` light (libadwaita's sidebar colour,
+    as the left sidebar: the panel is a top-level sidebar at the window's end, a sibling of the left
+    one, not nested in the content, which would take the secondary colour; the layout sets `chrome`),
+    a 1px shade toward the content (`#1d1d22` / `#dbdbdd`, `sidebar_border`), no corners. Content 6px below the header (Files) or 18px (Changes' first group).
   - Group headings: bold 14.67px, 34px tall, an optional header-suffix button at the end.
   - **Files:** header title = the folder's name (the shown file's, with a Back button at the
     start, while one is open); at its end a ⋮ (`view-more-symbolic`) button opening a

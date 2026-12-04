@@ -174,14 +174,27 @@ test("the status bar counts Herdr's agents and the chats whose tabs are open", (
 
 const tabsStyle = await load("adwaita-tabs", ["panelStyle"]);
 
-test("the panel style: Files' colours for dark and light themes, the theme's own when it has them", () => {
+// The right panels are top-level sidebars at the window's end, siblings of the left one (the layout's
+// root row: sidebar, work, panel), so libadwaita gives them the sidebar colour, not the secondary
+// one it keeps for a sidebar nested in a content pane (2026-12-05).
+test("the panel style: the sidebar colour and its line, as the left sidebar; the theme's own when it has them", () => {
   const dark = tabsStyle.panelStyle({ background: "#1e1e1e" });
   assert.equal(dark.look, "adwaita");
-  assert.deepEqual([dark.bg, dark.line], ["#28282c", "#1a1a1e"]);
+  assert.deepEqual([dark.bg, dark.line], ["#2e2e32", "#1d1d22"]);
   const light = tabsStyle.panelStyle({ background: "#fafafa" });
-  assert.deepEqual([light.bg, light.line], ["#f3f3f5", "#e2e2e4"]);
-  const own = tabsStyle.panelStyle({ background: "#fafafa", secondary_sidebar: "#123456", secondary_sidebar_border: "#654321" });
+  assert.deepEqual([light.bg, light.line], ["#ebebed", "#dbdbdd"]);
+  const own = tabsStyle.panelStyle({ background: "#fafafa", chrome: "#123456", sidebar_border: "#654321" });
   assert.deepEqual([own.bg, own.line], ["#123456", "#654321"]);
+  // The themes hold the same values.
+  for (const [file, bg, line] of [["Adwaita-Dark.json", "#2e2e32", "#1d1d22"], ["Adwaita-Light.json", "#ebebed", "#dbdbdd"]]) {
+    const theme = JSON.parse(readFileSync(join(here, "..", "themes", file), "utf8"));
+    const colors = theme.colors ?? theme;
+    assert.deepEqual([colors.chrome, colors.sidebar_border], [bg, line], file);
+  }
+  // The layout's panel column and Files' and Changes' own drawing use them too.
+  const lay = JSON.parse(readFileSync(join(here, "..", "layouts", "Adwaita.json"), "utf8"));
+  const panelCol = (function find(n) { if (n?.id === "panel") return n; for (const c of n?.children ?? []) { const f = find(c); if (f) return f; } return null; })(lay.root ?? lay);
+  assert.equal(panelCol.background, "chrome");
   assert.deepEqual([dark.text, dark.caption, dark.small], [14.67, 13.54, 12.41]);
   assert.deepEqual(dark.row, { radius: 9, hover: 0.04, padX: 8 });
   // As the left sidebar (adwaita-spaces, adwaita-agents): its section headings, its separator
@@ -194,8 +207,10 @@ test("the panel style: Files' colours for dark and light themes, the theme's own
   const agents = readFileSync(join(here, "..", "mods", "adwaita-agents", "main.js"), "utf8");
   assert.match(agents, /h\(1\)\.mx\(8\)\.my\(6\)\.bg\(t\.foreground \+ "26"\)/);
   assert.match(agents, /text_size\(12\.98\)\.font_medium\(\)\.text_color\(t\.dim\)\.child\("Agents"\)/);
-  // The same fallbacks as Files' own panel (adwaita-files: panel()).
-  const files = readFileSync(join(here, "..", "mods", "adwaita-files", "main.js"), "utf8");
-  assert.match(files, /t\.secondary_sidebar \?\? \(dark \? "#28282c" : "#f3f3f5"\)/);
-  assert.match(files, /t\.secondary_sidebar_border \?\? \(dark \? "#1a1a1e" : "#e2e2e4"\)/);
+  for (const mod of ["adwaita-files", "adwaita-changes", "adwaita-tabs"]) {
+    const src = readFileSync(join(here, "..", "mods", mod, "main.js"), "utf8");
+    assert.ok(!/secondary_sidebar/.test(src), `${mod} still uses the secondary sidebar colour`);
+    assert.match(src, /t\.chrome \?\? \(dark \? "#2e2e32" : "#ebebed"\)/, mod);
+    assert.match(src, /t\.sidebar_border \?\? \(dark \? "#1d1d22" : "#dbdbdd"\)/, mod);
+  }
 });

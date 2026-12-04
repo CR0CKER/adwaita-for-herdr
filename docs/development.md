@@ -129,7 +129,9 @@ that command.
   works while the window is covered (the GNOME screencast doesn't). The headers keep the controls'
   room (`adwaita.controls`, GNOME's button layout). `adwaita-tabs.files` / `.changes` toggle the
   panels as their buttons do (used to test the slide without a click). The layout's
-  `"background": "secondary_sidebar"` names a theme colour of ours, as the divider's `sidebar_border`.
+  The panel column's `"background": "chrome"` is the sidebar colour (libadwaita's, as the left
+  sidebar; until 2026-12-05 the secondary sidebar colour, which libadwaita keeps for a sidebar nested
+  in a content pane); its line is `sidebar_border`, as the divider's.
 - **herdr-chat** (a separate mod, github.com/CR0CKER/herdr-chat; its `docs/protocol.md` has the
   details): adwaita-tabs and adwaita-new-menu check for `mods/herdr-chat/mod.json` and only then
   show the chat toggle and the "Chat with Claude" row. A chat tab is one whose pane is the
