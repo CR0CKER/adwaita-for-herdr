@@ -279,6 +279,23 @@ function runButton(b) {
     props: { terminal: f.terminal ?? null, pane: f.pane ?? null, tab: f.tab ?? null, space: f.space ?? null, cwd: f.cwd ?? null } });
 }
 
+// The side panels' style (Files, Changes), published as shared "panel.style" for panel mods from
+// tab-buttons.json, which this layout can't restyle (2026-12-04, herdr-inbox): libadwaita's secondary
+// sidebar colour and its 1px shade toward the content (as adwaita-files' panel() and adwaita-changes
+// draw them), the text sizes (11pt, 10pt, 9pt), and the .navigation-sidebar rows. A mod that reads
+// it draws itself to match; one that doesn't keeps its own look.
+export function panelStyle(t) {
+  const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
+  return {
+    look: "adwaita",
+    bg: t.secondary_sidebar ?? (dark ? "#28282c" : "#f3f3f5"),
+    line: t.secondary_sidebar_border ?? (dark ? "#1a1a1e" : "#e2e2e4"),
+    text: 14.67, caption: 13.54, small: 12.41,
+    row: { radius: 9, hover: 0.04, padX: 8 },
+    list: { padX: 6, padTop: 6, padBottom: 24 },
+  };
+}
+
 // A tab-buttons.json panel's header bar, in the window's top bar (panel-head), as Files' header:
 // the title centred and bold, hidden while the panel slides; room for the window controls at the
 // end while the panel is open (adwaita-tabs' main copy draws them).
@@ -441,6 +458,9 @@ export default class Tabs extends View {
   render() {
     const t = theme();
     if (props()?.panelHead) return panelHeader(t, props().panelHead.title ?? "");
+    // The panels' style for panel mods (panelStyle), shared again only when it changes (a theme switch).
+    const style = panelStyle(t), styleKey = JSON.stringify(style);
+    if (styleKey !== this.styleKey) { this.styleKey = styleKey; setShared("panel.style", style); }
     const space = spaces().find(p => p.active);
     const shown = space?.tabs ?? [];
     const active = shown.findIndex(tab => tab.active);

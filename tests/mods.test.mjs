@@ -167,3 +167,25 @@ test("the status bar counts Herdr's agents and the chats whose tabs are open", (
   assert.deepEqual(status.agentCounts(agents, chats, sp), { total: 4, needs: 2 });
   assert.deepEqual(status.agentCounts([], null, sp), { total: 0, needs: 0 });
 });
+
+// ---- adwaita-tabs: the side panels' style, for panel mods from tab-buttons.json -----------------
+// Other mods can't be restyled from here, so the style of Adwaita's side panels (Files, Changes) is
+// published as shared "panel.style"; a panel mod that reads it (herdr-inbox, 2026-12-04) matches them.
+
+const tabsStyle = await load("adwaita-tabs", ["panelStyle"]);
+
+test("the panel style: Files' colours for dark and light themes, the theme's own when it has them", () => {
+  const dark = tabsStyle.panelStyle({ background: "#1e1e1e" });
+  assert.equal(dark.look, "adwaita");
+  assert.deepEqual([dark.bg, dark.line], ["#28282c", "#1a1a1e"]);
+  const light = tabsStyle.panelStyle({ background: "#fafafa" });
+  assert.deepEqual([light.bg, light.line], ["#f3f3f5", "#e2e2e4"]);
+  const own = tabsStyle.panelStyle({ background: "#fafafa", secondary_sidebar: "#123456", secondary_sidebar_border: "#654321" });
+  assert.deepEqual([own.bg, own.line], ["#123456", "#654321"]);
+  assert.deepEqual([dark.text, dark.caption, dark.small], [14.67, 13.54, 12.41]);
+  assert.deepEqual(dark.row, { radius: 9, hover: 0.04, padX: 8 });
+  // The same fallbacks as Files' own panel (adwaita-files: panel()).
+  const files = readFileSync(join(here, "..", "mods", "adwaita-files", "main.js"), "utf8");
+  assert.match(files, /t\.secondary_sidebar \?\? \(dark \? "#28282c" : "#f3f3f5"\)/);
+  assert.match(files, /t\.secondary_sidebar_border \?\? \(dark \? "#1a1a1e" : "#e2e2e4"\)/);
+});
