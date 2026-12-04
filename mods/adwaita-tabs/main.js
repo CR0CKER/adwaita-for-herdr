@@ -292,7 +292,12 @@ export function panelStyle(t) {
     line: t.secondary_sidebar_border ?? (dark ? "#1a1a1e" : "#e2e2e4"),
     text: 14.67, caption: 13.54, small: 12.41,
     row: { radius: 9, hover: 0.04, padX: 8 },
-    list: { padX: 6, padTop: 6, padBottom: 24 },
+    // As the left sidebar: rows' text 16px in from the edge, its section headings ("Agents"), the
+    // separator between its sections (GNOME Files': 1px of the text colour at 15%), its heading icons.
+    list: { padX: 8, padTop: 6, padBottom: 24 },
+    heading: { size: 12.98, weight: "medium" },
+    separator: { color: `${String(t.foreground ?? "#ffffff").slice(0, 7)}26`, mx: 8, my: 6 },
+    icon: 14,
   };
 }
 

@@ -184,6 +184,16 @@ test("the panel style: Files' colours for dark and light themes, the theme's own
   assert.deepEqual([own.bg, own.line], ["#123456", "#654321"]);
   assert.deepEqual([dark.text, dark.caption, dark.small], [14.67, 13.54, 12.41]);
   assert.deepEqual(dark.row, { radius: 9, hover: 0.04, padX: 8 });
+  // As the left sidebar (adwaita-spaces, adwaita-agents): its section headings, its separator
+  // (GNOME Files': 1px of the text colour at 15%, 8px in from the sides, 6px around), its heading icons,
+  // and the list's inset (rows' text 16px in from the edge).
+  assert.deepEqual(dark.heading, { size: 12.98, weight: "medium" });
+  assert.deepEqual(tabsStyle.panelStyle({ background: "#1e1e1e", foreground: "#ffffff" }).separator, { color: "#ffffff26", mx: 8, my: 6 });
+  assert.equal(dark.icon, 14);
+  assert.equal(dark.list.padX, 8);
+  const agents = readFileSync(join(here, "..", "mods", "adwaita-agents", "main.js"), "utf8");
+  assert.match(agents, /h\(1\)\.mx\(8\)\.my\(6\)\.bg\(t\.foreground \+ "26"\)/);
+  assert.match(agents, /text_size\(12\.98\)\.font_medium\(\)\.text_color\(t\.dim\)\.child\("Agents"\)/);
   // The same fallbacks as Files' own panel (adwaita-files: panel()).
   const files = readFileSync(join(here, "..", "mods", "adwaita-files", "main.js"), "utf8");
   assert.match(files, /t\.secondary_sidebar \?\? \(dark \? "#28282c" : "#f3f3f5"\)/);
