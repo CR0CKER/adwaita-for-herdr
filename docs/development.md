@@ -95,7 +95,14 @@ that command.
   family name) fix it; Herdr loads them at start and on a look change.
 - **A root `radius` doesn't round the window:** children paint square corners and the window
   surface is opaque unless `window_blur`. Rounded Window Corners Reborn does it instead (allow list:
-  `herdr-app`).
+  `herdr-app`). Its inner border draws the window hairline (libadwaita `window.csd`: `outline: 1px solid
+  RGB(255 255 255/7%); outline-offset: -1px`, one rule for light and dark, read from
+  `libadwaita-1.so`'s `default.css`). `border-width` is global and only the colour is per app
+  (`custom-rounded-corner-settings` keyed by wm class instance), so the global colour is transparent
+  and `herdr-app` gets white at 7% (README, Requirements). Drawn in-app it couldn't follow the
+  extension's clip: the extension crops a 1px padding and cuts the corners, so a root `border`
+  would vanish at the edge and break at each corner. libadwaita's second line, a 1px black-5% ring
+  outside the window, isn't drawn (the extension has one border); its shadow stands in.
 - **Sidebar animation:** layout nodes can't transition. The toggle steps `layout.resize` every
   16 ms for 250 ms (ease-out cubic) from a `cx.spawn` task, to the 72px rail (the layout's
   sidebar `min`) or back to `sidebar.width`. The slide in progress is in shared `sidebar.slide`

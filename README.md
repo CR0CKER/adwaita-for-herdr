@@ -24,6 +24,23 @@ Built for **Herdr 0.1.18** on GNOME 49. Herdr updates itself often; see [Updatin
   [Rounded Window Corners Reborn](https://extensions.gnome.org/extension/7048/rounded-window-corners-reborn/).**
   Herdr draws a square window and can't round it itself. Install the extension, and if you use its
   allow-list mode, add Herdr's window (class `herdr-app`); a 15px radius matches libadwaita.
+  The extension also draws the hairline native windows have around their edge (libadwaita's 1px
+  white outline at 7%, the same in light and dark). Its border width applies to every window it
+  rounds and its colour can be set per app, so give Herdr its own entry and make the global colour
+  transparent so other windows stay as they were:
+
+  ```bash
+  G="gsettings --schemadir $HOME/.local/share/gnome-shell/extensions/rounded-window-corners@fxgn/schemas"
+  S=org.gnome.shell.extensions.rounded-window-corners-reborn
+  base="'padding': <{'left': <uint32 1>, 'right': <uint32 1>, 'top': <uint32 1>, 'bottom': <uint32 1>}>, 'keepRoundedCorners': <{'maximized': <false>, 'fullscreen': <false>}>, 'borderRadius': <uint32 15>, 'smoothing': <0>, 'enabled': <true>"
+  $G set $S global-rounded-corner-settings "{$base, 'borderColor': <[0.5, 0.5, 0.5, 0.0]>}"
+  $G set $S custom-rounded-corner-settings "{'herdr-app': <{$base, 'borderColor': <[1.0, 1.0, 1.0, 0.07]>}>}"
+  $G set $S border-width 1
+  ```
+
+  These lines replace your global and per-app corner settings, so adjust `base` first if you
+  changed them. If the extension was installed system-wide, its schemas are in
+  `/usr/share/gnome-shell/extensions/` instead.
 - `notify-send` (libnotify) for GNOME notifications; without it, notifications stay in the window. `scripts/install.sh` needs `python3`. Regenerating the bold fonts
 (`scripts/fonts.py`) needs fontTools: `python3 -m venv .venv && .venv/bin/pip install fonttools`.
 
