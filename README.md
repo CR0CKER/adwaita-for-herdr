@@ -131,6 +131,10 @@ that the layout loads; bold text is then really bold.
   folder's name (or the shown file's, with a Back button). Its ⋮ view menu in the header
   sorts by **Name**, **Modified** or **Created** (newest first, dates as GNOME Files writes them)
   and has **Show Hidden Files**, off by default as in GNOME. Both are remembered.
+  **Click** a file to open it in its default app, as GNOME Files does; **Alt+click** previews it in
+  the panel instead (files on another machine always preview). `~/.config/herdr-app/open-with.json`
+  can name another app per file type, on Linux by desktop file id (`{"md": "io.typora.Typora"}`,
+  started with `gtk-launch`), on macOS by bundle id.
   **Drag** a file or folder out of the list onto a terminal (Herdr types its path) or onto a
   herdr-chat chat (an @ reference in the message).
 - **Changes** shows the changed files as a boxed list (name, folder, +/− counts), the diff in a card,

@@ -4,6 +4,13 @@
 
 First version, built and installed locally.
 
+- 2026-12-07 (ported from the macOS theme): a click on a file in the Files panel opens it in its
+  default app (`xdg-open`; `open` on macOS, `start` on Windows); Alt+click previews it in the panel
+  as before, as do remote files and any the opener refuses. `~/.config/herdr-app/open-with.json`
+  can name an app per file type (`{"md": "<desktop file id>"}`, `gtk-launch`; a bundle id on
+  macOS). A missing file, an unknown type or a malformed entry means the default app.
+- 2026-12-07 (ported from the macOS theme): chats already looked at stay idle after Herdr restarts
+  or the tab bar mod updates; they came back under Done.
 - 2026-12-01 (ported from the macOS theme): a closed chat's Claude Code is stopped only when its tab
   is gone from a space this window shows, with a notification; chats in other windows or on other
   machines were stopped too. The once-a-second chat check runs no process per chat.

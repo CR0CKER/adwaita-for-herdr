@@ -136,7 +136,20 @@ test("a clicked notification runs its action with the title and body never in th
 
 // ---- adwaita-files: sorting and dates -----------------------------------------------------------
 
-const files = await load("adwaita-files", ["sortEntries", "shortDate"], { shared: () => undefined });
+const files = await load("adwaita-files", ["sortEntries", "shortDate", "openWithApp"], { shared: () => undefined });
+
+test("open-with.json picks an app by file type, and anything doubtful means the default app", () => {
+  const cfg = JSON.stringify({ md: "io.typora.Typora", txt: "x; rm -rf ~", pdf: 5, log: "-x", sh: "org.gnome.TextEditor.desktop" });
+  assert.equal(files.openWithApp(cfg, "notes/Plan.MD"), "io.typora.Typora");
+  assert.equal(files.openWithApp(cfg, "run.sh"), "org.gnome.TextEditor.desktop");
+  assert.equal(files.openWithApp(cfg, "a.md.d/README"), null);
+  assert.equal(files.openWithApp(cfg, "a.txt"), null);
+  assert.equal(files.openWithApp(cfg, "a.pdf"), null);
+  assert.equal(files.openWithApp(cfg, "a.log"), null);
+  assert.equal(files.openWithApp(cfg, "a.constructor"), null);
+  assert.equal(files.openWithApp("not json", "a.md"), null);
+  assert.equal(files.openWithApp(null, "a.md"), null);
+});
 
 test("by name, folders come first; by date, newest first", () => {
   const list = () => [{ name: "b", dir: false, modified: 3 }, { name: "a", dir: false, modified: 1 }, { name: "z", dir: true, modified: 2 }];

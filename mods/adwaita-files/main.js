@@ -32,7 +32,7 @@ function scroller(view, key, handle, t) {
     .opacity(shown ? 1 : 0).transition("opacity", shown ? SCROLLER.fadeIn : SCROLLER.fadeOut);
 }
 
-import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, shared, setShared, layout, props, run } from "herdr";
+import { spaces, panes, focused, exec, readTextFile, appHome, watchFolder, theme, settings, window, shared, setShared, layout, props, run } from "herdr";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -154,6 +154,18 @@ function ride(view, el, cx) {
   const sliding = slidingNow();
   return div().size_full().overflow_hidden().child(div().h_full().flex_none()
     .when(sliding, (d) => d.w(slide.open)).when(!sliding, (d) => d.w_full()).child(el));
+}
+
+// An optional app per file type, from open-with.json in Herdr's folder: on Linux a desktop file
+// id ({"md": "io.typora.Typora"}, launched with gtk-launch), on macOS a bundle id ({"md":
+// "com.example.editor"}). No file, no entry or a bad one: the default app.
+function openWithApp(json, path) {
+  const name = path.split("/").pop(), ext = name.includes(".") ? name.split(".").pop().toLowerCase() : "";
+  if (!ext || !json) return null;
+  try {
+    const id = JSON.parse(json)?.[ext];
+    return typeof id === "string" && /^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(id) ? id : null;
+  } catch { return null; }
 }
 
 // A row's date, as GNOME Files writes it: the time today, "Yesterday", the day and month this
@@ -363,6 +375,28 @@ export default class Files extends View {
     cx.notify();
   }
 
+  // Hands a local file to the system's opener (xdg-open on Linux, open on macOS, start on
+  // Windows), or to the app open-with.json names for its type (gtk-launch on Linux, open -b on
+  // macOS). Files on another machine, and any the opener refuses, fall back to the preview here.
+  openExternally(path, cx) {
+    const root = this.root, on = this.on;
+    if (on || !root) return this.show(path, cx);
+    const abs = `${root}/${path}`, platform = window()?.platform;
+    const opener = () => /^[A-Za-z]:/.test(root)
+      ? exec("cmd", ["/c", "start", "", abs.replace(/\//g, "\\")], { timeout: 10000 })
+      : exec("sh", ["-c", 'if command -v xdg-open >/dev/null 2>&1; then exec xdg-open "$1"; else exec open "$1"; fi', "files", abs], { timeout: 10000 });
+    cx.spawn(async cx => {
+      let r = null;
+      if (platform === "macos" || platform === "linux") {
+        const app = openWithApp(await readTextFile(`${appHome()}/open-with.json`).catch(() => null), path);
+        if (app) r = await (platform === "macos" ? exec("open", ["-b", app, "--", abs], { timeout: 10000 })
+          : exec("gtk-launch", [app.replace(/\.desktop$/, ""), abs], { timeout: 10000 })).catch(() => null);
+      }
+      if (r?.code !== 0) r = await opener().catch(() => null);
+      if (r?.code !== 0) { this.show(path, cx); cx.notify(); }
+    });
+  }
+
   show(path, cx) {
     this.code?.release(); this.code = null; this.file = path; this.fileError = null;
     if ((shared("files.file") ?? null) !== (path ?? null)) setShared("files.file", path ?? null); // for the header
@@ -398,9 +432,11 @@ export default class Files extends View {
         // A row drags as its file or folder. Herdr's drag reaches terminals only (they type the path);
         // herdr-chat can't hear it, so the pressed row is also shared under "herdr-chat.panel-drag"
         // and the chat takes a release over it as the drop. A click (released on the row) clears it.
+        // A click opens a file in its app (GNOME Files' activation); Alt-click previews it here,
+        // as do files on another machine.
         .drag_paths([`${this.root}/${path}`], { on: this.on ?? null })
         .on_mouse_down("left", () => setShared("herdr-chat.panel-drag", { paths: [`${this.root}/${path}`], on: this.on ?? null, at: Date.now() }))
-        .on_click((_e, cx) => { setShared("herdr-chat.panel-drag", null); entry.dir ? this.toggle(path, cx) : this.show(path, cx); })
+        .on_click((e, cx) => { setShared("herdr-chat.panel-drag", null); entry.dir ? this.toggle(path, cx) : e?.modifiers?.alt ? this.show(path, cx) : this.openExternally(path, cx); })
         .child(entry.dir ? svg(`mods/adwaita-chrome/chevron-${open ? "down" : "right"}.svg`).size(16).flex_none().text_color(tint(t.foreground, 0.55)) : div().w(16).flex_none())
         .child(svg(`mods/adwaita-chrome/${entry.dir ? "folder" : "file-text"}.svg`).size(16).flex_none().text_color(tint(t.foreground, 0.70)))
         .child(div().flex_1().min_w(0).truncate().child(entry.name))
