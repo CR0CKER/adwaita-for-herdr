@@ -116,6 +116,39 @@ function slidePanel(show, child, cx) {
   }
 }
 
+// Show or hide the status bar ("Show or Hide Status Bar" in the palette, keys.json's
+// adwaita-tabs.statusbar), as in Finder and codraft: the status row closes over SLIDE_MS with the
+// sidebar's easing, the content following it down to the window's edge, then the block is hidden
+// (Herdr remembers that across restarts); showing runs the other way. The sidebar is a column of
+// its own, so it doesn't move. The command lives here, not in adwaita-status: Herdr only delivers a
+// mod command to a copy that's shown, and the hidden status bar isn't. Shared "status.slide"
+// {id, show, until} stays after the slide (adwaita-status fades its text by `show`) and lets a
+// press mid-slide turn it around from where it is.
+const STATUS_PX = 28, STATUS_MIN = 1; // the layout's height; a sliver, so the final hide shows no jump
+export function statusTarget(node, slide, now = Date.now()) {
+  const mid = Boolean(slide) && typeof slide.until === "number" && now < slide.until;
+  const showing = mid ? slide.show : !node.hidden;
+  return { show: !showing, from: node.hidden ? STATUS_MIN : (node.size?.px ?? STATUS_PX) };
+}
+function toggleStatusBar(cx) {
+  const node = find(layout(), "status");
+  if (!node) return;
+  const { show, from } = statusTarget(node, shared("status.slide"));
+  const to = show ? STATUS_PX : STATUS_MIN;
+  const id = `${Date.now()}-${Math.random()}`;
+  setShared("status.slide", { id, show, until: Date.now() + SLIDE_MS + 60 });
+  if (node.hidden) { run("layout.resize", { id: "status", px: STATUS_MIN }); run("layout.show", { id: "status" }); }
+  for (let i = 1; i <= PANEL_STEPS; i++) {
+    const p = i / PANEL_STEPS, eased = 1 - Math.pow(1 - p, 3);
+    const px = Math.round(from + (to - from) * eased);
+    cx.timer.after(Math.round(SLIDE_MS * p), () => {
+      if (shared("status.slide")?.id !== id) return; // a newer press took over
+      run("layout.resize", { id: "status", px });
+      if (i === PANEL_STEPS && !show) { run("layout.hide", { id: "status" }); run("layout.resize", { id: "status", px: STATUS_PX }); }
+    });
+  }
+}
+
 // Same as the agents mod: drops a status glyph, keeps a leading bracket or quote.
 const clean = (s) => (s ?? "").replace(/^[^\p{L}\p{N}\p{Ps}\p{Pi}]+/u, "").replace(/^\[ [!.] \] /, "").trim();
 
@@ -334,13 +367,15 @@ export default class Tabs extends View {
     }
     // keys.json's layout:Adwaita sends "adwaita-tabs.sidebar" (Ctrl+Shift+B, F9): the same
     // toggle as the button, not Herdr's hide-entirely.
-    // adwaita-tabs.files / .changes toggle those panels as their buttons do.
+    // adwaita-tabs.files / .changes toggle those panels as their buttons do; .statusbar shows or
+    // hides the status bar.
     if (!checking()) cx.spawn(async (acx) => {
       for (;;) {
         const command = await nextCommand();
         if (command === "sidebar") toggleSidebar(null, acx);
         else if (command === "files" || command === "changes") togglePanel(command, acx);
         else if (command === "chat") chatSwitch();
+        else if (command === "statusbar") toggleStatusBar(acx);
       }
     });
     this.controls = ["close"];

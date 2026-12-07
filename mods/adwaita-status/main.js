@@ -2,6 +2,12 @@ import { View, div, svg } from "gpui-kit";
 import { h_flex } from "gpui-base";
 import { spaces, agents, theme, shared } from "herdr";
 
+// While the status bar closes (adwaita-tabs.statusbar, shared "status.slide") its text fades out,
+// and fades back in as it opens, over the slide's 250 ms. The row keeps its full height inside a
+// clipping frame, so the text rides down with the content's edge instead of squashing.
+const FADE = { duration: 250, easing: "ease-out" };
+export const statusFaded = (slide) => slide?.show === false;
+
 // Agents for the status bar: Herdr's own and herdr-chat's chats, which run Claude Code without a
 // pane (agents() leaves them out; adwaita-tabs shares them as "herdr-chat.chats"), counted only
 // while their tab is open. "needs" counts the ones waiting for the person.
@@ -19,10 +25,12 @@ export default class WorkspaceStatus extends View {
     // No "Ctrl+Shift+P commands" hint at the end: GNOME apps don't advertise shortcuts in the
     // window (the ☰ menu lists Command Palette with its shortcut).
     const label = (icon, text) => h_flex().gap(6).items_center().child(svg(`mods/adwaita-chrome/${icon}.svg`).size(13)).child(text);
-    return h_flex().size_full().px(14).gap(16).items_center().bg(t.background).text_size(13.32).text_color(t.muted)
+    const row = h_flex().w_full().h(28).flex_none().px(14).gap(16).items_center().bg(t.background).text_size(13.32).text_color(t.muted)
       .child(label(space?.machine ? "server" : "monitor", space?.machine ?? "This computer"))
       .when(Boolean(space?.branch), el => el.child(label("branch", space.branch)))
       .child(h_flex().gap(6).items_center().child(div().size(6).rounded(3).bg(t.dim)).child(`${total} ${total === 1 ? "agent" : "agents"}`)
-        .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`· ${needs} ${needs === 1 ? "needs" : "need"} you`))));
+        .when(needs > 0, el => el.child(div().text_color(t.blocked).child(`· ${needs} ${needs === 1 ? "needs" : "need"} you`))))
+      .opacity(statusFaded(shared("status.slide")) ? 0 : 1).transition("opacity", FADE);
+    return div().size_full().overflow_hidden().bg(t.background).child(row);
   }
 }

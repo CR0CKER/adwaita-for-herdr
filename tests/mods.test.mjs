@@ -282,3 +282,27 @@ test("a chat missing from one check keeps its seen record; ten checks without it
     assert.deepEqual(JSON.parse(store.get("chatSeen")), {});
   } finally { globalThis.localStorage = saved; }
 });
+
+// ---- the status bar toggle (adwaita-tabs.statusbar, adwaita-status's fade) ---------------------------
+
+const tabsStatus = await load("adwaita-tabs", ["statusTarget"]);
+const statusFade = await load("adwaita-status", ["statusFaded"]);
+
+test("the toggle hides a shown status bar from its height and shows a hidden one from the sliver", () => {
+  assert.deepEqual(tabsStatus.statusTarget({ size: { px: 28 } }, null), { show: false, from: 28 });
+  assert.deepEqual(tabsStatus.statusTarget({ hidden: true, size: { px: 28 } }, null), { show: true, from: 1 });
+  // A finished slide's record stays; it doesn't override the layout once its time is up.
+  assert.deepEqual(tabsStatus.statusTarget({ hidden: true, size: { px: 28 } }, { show: true, until: 0 }), { show: true, from: 1 });
+});
+
+test("a press mid-slide reverses from where the bar is", () => {
+  const now = 1000;
+  assert.deepEqual(tabsStatus.statusTarget({ size: { px: 12 } }, { show: false, until: now + 50 }, now), { show: true, from: 12 });
+  assert.deepEqual(tabsStatus.statusTarget({ size: { px: 9 } }, { show: true, until: now + 50 }, now), { show: false, from: 9 });
+});
+
+test("the status bar's text fades only while it's hiding or hidden", () => {
+  assert.equal(statusFade.statusFaded({ show: false }), true);
+  assert.equal(statusFade.statusFaded({ show: true }), false);
+  assert.equal(statusFade.statusFaded(null), false);
+});

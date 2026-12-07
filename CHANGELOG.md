@@ -4,6 +4,9 @@
 
 First version, built and installed locally.
 
+- 2026-12-07 (ported from the macOS theme): Ctrl+/ or "Show or Hide Status Bar" in the command
+  palette hides the status bar: it slides down to the window's edge as its text fades (250 ms), and
+  back. Herdr remembers it across restarts. Terminals no longer receive Ctrl+/ in this layout.
 - 2026-12-07 (ported from the macOS theme): a click on a file in the Files panel opens it in its
   default app (`xdg-open`; `open` on macOS, `start` on Windows); Alt+click previews it in the panel
   as before, as do remote files and any the opener refuses. `~/.config/herdr-app/open-with.json`

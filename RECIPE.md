@@ -63,7 +63,15 @@ close buttons in dialogs, and notifications through GNOME's notification system.
   action (go to the agent) and GNOME raises the window. Errors are critical (stay until dismissed).
   Without `notify-send` they stay in-window toasts.
 - **Keys (this layout only):** Ctrl+Q quits the window (agents keep running), Ctrl+, Preferences,
-  Ctrl+Shift+K Go to…, Ctrl+? Keyboard Shortcuts, Ctrl+Shift+B and F9 the sidebar slide.
+  Ctrl+Shift+K Go to…, Ctrl+? Keyboard Shortcuts, Ctrl+Shift+B and F9 the sidebar slide, Ctrl+/ the
+  status bar.
+- **Status bar toggle:** `adwaita-tabs.statusbar` (Ctrl+/, and a palette entry in
+  `adwaita-tabs/mod.json`; the command lives in adwaita-tabs because Herdr delivers mod commands to
+  shown copies only). The `status` block resizes 28 → 1px over 250ms (15 steps, ease-out cubic),
+  then hides and is reset to 28px; showing runs the other way. Shared `status.slide`
+  {id, show, until}: adwaita-status fades its text with it (native opacity transition, 250ms) inside
+  a clipping frame, so the text rides down rather than squashing. A press mid-slide reverses from
+  where it is.
 
 - **Side panels (Files, Changes)**, modelled on GNOME Text Editor 49's Document Properties and
   Loupe 49's Image Properties (an end `AdwOverlaySplitView` below the header and tab bars, no

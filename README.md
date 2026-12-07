@@ -175,6 +175,10 @@ open on that mod, with a header bar titled by its `label`.
   12px corners and a softer accent focus ring.
 - No lines under pane headers or above the status bar; the status bar is in the terminal's colour
   and drops Herdr's "Ctrl+Shift+P commands" hint (☰ › Command Palette shows the shortcut).
+- **Ctrl+/** hides the status bar (or **Show or Hide Status Bar** in the command palette): it slides
+  down to the window's edge as its text fades (250 ms), and back. The sidebar stays as it is, and
+  Herdr remembers the choice across restarts. Bound only for the Adwaita layout, so programs in the
+  terminals no longer receive Ctrl+/ (shells' undo; Ctrl+_ still does it).
 
 **Notifications** go to GNOME's notification system (`mods/adwaita-notify`, via `notify-send`)
 instead of Herdr's in-window pop-ups (where `notify-send` is missing, they stay in the window): an agent that finishes or needs you shows up as a GNOME banner

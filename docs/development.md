@@ -80,6 +80,7 @@ rounded to 14.67, and `font_semibold` titles became `font_bold`.
 | `adwaita-new-menu` | the + in the tab bar |
 | `adwaita-notify` | every notification (layout `toast`) |
 | Ctrl+Q → `app.quit` | `keys.json` `layout:Adwaita` |
+| Ctrl+/ → `adwaita-tabs.statusbar` | `keys.json` `layout:Adwaita`, and the palette entry in `adwaita-tabs/mod.json`; the same `nextCommand()` loop (test: `herdr-app do adwaita-tabs.statusbar`) |
 | Ctrl+Shift+B, F9 → `adwaita-tabs.sidebar` | `keys.json` `layout:Adwaita`; the tab bar's `nextCommand()` loop runs the slide (test: `herdr-app do adwaita-tabs.sidebar`) |
 
 The ☰ menu's rows are `[id, label, command, args?, shortcut-of?]`: a row that opens a copy shows
