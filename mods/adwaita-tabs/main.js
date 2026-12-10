@@ -117,7 +117,7 @@ function slidePanel(show, child, cx) {
 }
 
 // Show or hide the status bar ("Show or Hide Status Bar" in the palette, keys.json's
-// adwaita-tabs.statusbar), as in Finder and codraft: the status row closes over SLIDE_MS with the
+// adwaita-tabs.statusbar), as in Finder and txtbench: the status row closes over SLIDE_MS with the
 // sidebar's easing, the content following it down to the window's edge, then the block is hidden
 // (Herdr remembers that across restarts); showing runs the other way. The sidebar is a column of
 // its own, so it doesn't move. The command lives here, not in adwaita-status: Herdr only delivers a
