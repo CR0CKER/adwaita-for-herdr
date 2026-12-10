@@ -107,8 +107,9 @@ that the layout loads; bold text is then really bold.
   sidebars, the content moves out with the edge rather than squeezing, and the rail fades in as
   it settles. `Ctrl+Shift+B` and F9 (GNOME's sidebar key) do the same.
 - The title is centred, bold and 11pt with no app icon, as in a GNOME header bar; search sits at
-  the bar's start, and a ☰ main menu at the header's end holds Command Palette, Preferences,
-  What's New and Keyboard Shortcuts. The footer keeps Add machine; the narrow rail shows search at
+  the bar's start, and a ☰ main menu at the header's end holds Command Palette, Reload Chats,
+  Preferences, What's New and Keyboard Shortcuts. Reload Chats rebuilds every herdr-chat chat
+  view, for one that froze after another mod was reloaded. The footer keeps Add machine; the narrow rail shows search at
   the top and ☰ at the bottom.
 - The rail (also from dragging the sidebar's edge narrower than 160px): each space shows its
   coloured letter badge with that space's agents under it, joined by a line in the space's colour.

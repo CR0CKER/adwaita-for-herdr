@@ -306,3 +306,25 @@ test("the status bar's text fades only while it's hiding or hidden", () => {
   assert.equal(statusFade.statusFaded({ show: true }), false);
   assert.equal(statusFade.statusFaded(null), false);
 });
+
+// ---- adwaita-mainmenu: Reload Chats ----------------------------------------------------------
+
+test("Reload Chats touches herdr-chat's main.js, never creating it", async () => {
+  const calls = [];
+  const menu = await load("adwaita-mainmenu", ["SECTIONS", "HEIGHT"], {
+    exec: (...a) => { calls.push(a); return Promise.resolve({ code: 0 }); },
+    appHome: () => "/app",
+  });
+  const row = menu.SECTIONS.flat().find(([id]) => id === "reload-chats");
+  assert.equal(row?.[1], "Reload Chats");
+  row[2]();
+  assert.deepEqual(calls, [["touch", ["-c", "/app/mods/herdr-chat/main.js"]]]);
+});
+
+test("the main menu popup is as tall as its rows, in mod.json and where it opens", async () => {
+  const menu = await load("adwaita-mainmenu", ["HEIGHT"]);
+  const json = JSON.parse(readFileSync(join(here, "..", "mods", "adwaita-mainmenu", "mod.json"), "utf8"));
+  assert.equal(json.overlay.height, menu.HEIGHT);
+  const chrome = readFileSync(join(here, "..", "mods", "adwaita-chrome", "main.js"), "utf8");
+  assert.match(chrome, new RegExp(`mod: "adwaita-mainmenu", kind: "popup", width: 300, height: ${menu.HEIGHT} `));
+});

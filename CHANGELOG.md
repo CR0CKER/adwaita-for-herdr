@@ -4,6 +4,10 @@
 
 First version, built and installed locally.
 
+- 2026-12-10: the ☰ main menu has Reload Chats. When another mod is reloaded (an install or an
+  edit of its files), an open herdr-chat chat can freeze: no new replies, sends never arrive. Reload
+  Chats makes Herdr rebuild every chat view; the reply appears, and a message that hung must be
+  sent again.
 - 2026-12-07 (ported from the macOS theme): Ctrl+/ or "Show or Hide Status Bar" in the command
   palette hides the status bar: it slides down to the window's edge as its text fades (250 ms), and
   back. Herdr remembers it across restarts. Terminals no longer receive Ctrl+/ in this layout.
