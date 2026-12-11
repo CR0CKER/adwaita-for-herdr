@@ -177,6 +177,14 @@ close buttons in dialogs, and notifications through GNOME's notification system.
   rounded, 3px in, text colour at 20%, shown on `on_scroll_wheel`, faded out 1s later. Keep its
   opacity `transition` on in every frame; added only in the hiding frame it didn't animate. The
   open Spaces list has no bottom padding: 14px of it made a list that fits scroll.
+- **Scroll-edge shades:** libadwaita's undershoot (1px line + 4px fade, `#000006` at 75% of 7%
+  light / 25% dark) is drawn inside each list's own frame, from the same handle. `.bg()` doesn't
+  take a gradient (it throws "unsupported argument type"): paint it with `window.paint_path(rect,
+  Background.linear_gradient(angle, from, to))`, angles as in CSS. The handle has the last layout's
+  sizes and a resize doesn't redraw the view: the list's frame calls `cx.notify()` from
+  `on_size_change`, and each render looks again a frame later, redrawing only if they changed.
+- **No shadow under the tab bar:** Herdr clips each block to its bounds, so a shadow under it has to
+  be its own block, and content can't scroll beneath it: it reads as a dead band (tried 2026-12-11).
 
 - **Copy, don't symlink:** Herdr's file watcher doesn't follow symlinks.
 - **Variable fonts render Regular only:** without the static Bold/SemiBold files bold text isn't

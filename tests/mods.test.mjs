@@ -328,3 +328,16 @@ test("the main menu popup is as tall as its rows, in mod.json and where it opens
   const chrome = readFileSync(join(here, "..", "mods", "adwaita-chrome", "main.js"), "utf8");
   assert.match(chrome, new RegExp(`mod: "adwaita-mainmenu", kind: "popup", width: 300, height: ${menu.HEIGHT} `));
 });
+
+// ---- libadwaita's shades: the lists' scroll edges ---------------------------
+
+const spacesEdges = await load("adwaita-spaces", ["undershoots"]);
+
+test("a list shades its top edge once scrolled and its bottom while more is below", () => {
+  const e = spacesEdges.undershoots;
+  assert.deepEqual(e(0, 300, 300), { top: false, bottom: false }); // fits: no shades
+  assert.deepEqual(e(0, 900, 300), { top: false, bottom: true }); // at the top, more below
+  assert.deepEqual(e(200, 900, 300), { top: true, bottom: true }); // in the middle
+  assert.deepEqual(e(600, 900, 300), { top: true, bottom: false }); // at the end
+  assert.deepEqual(e(0, 0, 0), { top: false, bottom: false }); // before the first layout
+});

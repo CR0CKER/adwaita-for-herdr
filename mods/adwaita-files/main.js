@@ -3,7 +3,7 @@
 // created (newest first), with the date on each row; dot files can be hidden; and while the panel
 // slides open or shut (adwaita-tabs, shared "panel.slide") the list keeps its open width and rides
 // the panel's edge instead of re-wrapping every frame. 11pt text, Adwaita icons.
-import { View, div, svg } from "gpui-kit";
+import { View, div, svg, PathBuilder, Background } from "gpui-kit";
 import { v_flex, h_flex, Editor, EditorState, Popover, ScrollHandle } from "gpui-base";
 
 // A GNOME-style overlay scrollbar. Herdr's built-in bar is a flat, square-ended grey slab that
@@ -18,6 +18,42 @@ function scrollerTouch(view, key, cx) {
   (view.scrolledAt ??= {})[key] = Date.now();
   cx.timer.after(16, (cx) => cx.notify()); // the new offset is there on the next frame
   cx.timer.after(SCROLLER.holdMs + 20, (cx) => cx.notify()); // then fade
+}
+// libadwaita's scroll-edge shades (scrolledwindow.undershoot-top/-bottom, 1.8): a 1px line and a 4px
+// fade at 75% of the sidebar's shade colour (#000006 at 7% light, 25% dark), at the top while the
+// list is scrolled down and at the bottom while more is below. Read from the list's handle, like
+// the scroller, so they follow the same redraws.
+export function undershoots(offset, content, viewport) {
+  if (!(viewport > 0) || !(content > viewport + 1)) return { top: false, bottom: false };
+  return { top: offset > 0.5, bottom: offset + viewport < content - 1 };
+}
+function shadeColor(background) {
+  const dark = parseInt(String(background ?? "#000000").slice(1, 3), 16) < 128;
+  return `#000006${Math.round((dark ? 0.25 : 0.07) * 0.75 * 255).toString(16).padStart(2, "0")}`;
+}
+function gradientFill(angle, from, to) {
+  const rect = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
+  return globalThis.window.paint_path(rect, Background.linear_gradient(angle, from, to)).absolute().top(0).left(0).size_full();
+}
+// The handle holds the sizes of the last layout, so a redraw for new rows still sees the old ones:
+// a frame later, look again and redraw if they changed. A resize doesn't redraw the view at all:
+// the list's frame asks for one (on_size_change).
+const handleSizes = (h) => { try { return `${h.offset().y}|${h.content_size().height}|${h.viewport_size().height}`; } catch { return ""; } };
+function undershoot(view, handle, t, cx) {
+  let off, content, viewport;
+  try { off = handle.offset().y; content = handle.content_size().height; viewport = handle.viewport_size().height; } catch { return []; }
+  view.undershootSeen = `${off}|${content}|${viewport}`;
+  if (!view.undershootCheck) {
+    view.undershootCheck = true;
+    cx.timer.after(16, (cx) => { view.undershootCheck = false; if (handleSizes(handle) !== view.undershootSeen) cx.notify(); });
+  }
+  const edges = undershoots(off, content, viewport);
+  const c = shadeColor(t.background), clear = `${c.slice(0, 7)}00`;
+  const band = (id) => div().id(id).absolute().left(0).right(0).h(5);
+  return [
+    ...(edges.top ? [band("undershoot-top").top(0).border_t(1).border_color(c).child(gradientFill(180, c, clear))] : []),
+    ...(edges.bottom ? [band("undershoot-bottom").bottom(0).border_b(1).border_color(c).child(gradientFill(0, c, clear))] : []),
+  ];
 }
 function scroller(view, key, handle, t) {
   let off, content, viewport;
@@ -476,7 +512,7 @@ export default class Files extends View {
     return div().id("files-frame").size_full().overflow_hidden()
       .child(div().id("files-ride").h_full().flex_none()
         .when(sliding, (d) => d.w(slide.open)).when(!sliding, (d) => d.w_full())
-        .child(this.panel(t, font)));
+        .child(this.panel(t, font, cx)));
   }
 
   // the panel itself, as Herdr's render drew it.
@@ -545,7 +581,7 @@ export default class Files extends View {
       .children(controlsRoom());
   }
 
-  panel(t, font) {
+  panel(t, font, cx) {
     // libadwaita's sidebar colour and its dark 1px shade toward the content (sidebar_border_color), as
     // the left sidebar and adwaita-changes: the panel is a top-level sidebar at the window's end, not
     // one nested in the content (that one would take the secondary sidebar colour; 2026-12-05).
@@ -561,12 +597,13 @@ export default class Files extends View {
               ? Editor.new(this.code).font_family(font.font_family).text_size(font.font_size).size_full()
               : div().p(12).text_color(t.dim).child(this.fileError || "Loading file…")))
       // The tree scrolls bare; the GNOME-style scroller is drawn over it (see scroller).
-      : div().relative().flex_1().min_h(0).child(v_flex().id("files-tree").size_full().overflow_y_scroll().track_scroll(this.scroll).pt(6).pb(24)
+      : div().relative().flex_1().min_h(0).on_size_change((_size, cx) => cx.notify()).child(v_flex().id("files-tree").size_full().overflow_y_scroll().track_scroll(this.scroll).pt(6).pb(24)
           .on_scroll_wheel((_e, cx) => scrollerTouch(this, "files", cx))
           .child(v_flex().px(6).gap(2).children(this.rows("", 0, [], t)))
           .when(Boolean(this.error) || !this.entries.get("")?.length, el => el.child(caption(this.error || (this.loading ? "Loading files…" : this.root ? "No files" : "No folder"))))
           .when(this.limited, el => el.child(caption("File list limited to 500 entries per folder and 5,000 total"))))
-          .child(scroller(this, "files", this.scroll, t) ?? div());
+          .children(undershoot(this, this.scroll, t, cx))
+        .child(scroller(this, "files", this.scroll, t) ?? div());
     return v_flex().id("files").size_full().min_h(0).overflow_hidden().bg(bg).border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)
       .child(page);
   }

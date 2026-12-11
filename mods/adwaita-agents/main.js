@@ -1,6 +1,6 @@
 // Agents in grouped or priority views; parents take their most urgent sub-agent's place.
 
-import { View, div, image, svg } from "gpui-kit";
+import { View, div, image, svg, PathBuilder, Background } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle } from "gpui-base";
 
 // A GNOME-style overlay scrollbar. Herdr's built-in bar is a flat, square-ended grey slab that
@@ -15,6 +15,42 @@ function scrollerTouch(view, key, cx) {
   (view.scrolledAt ??= {})[key] = Date.now();
   cx.timer.after(16, (cx) => cx.notify()); // the new offset is there on the next frame
   cx.timer.after(SCROLLER.holdMs + 20, (cx) => cx.notify()); // then fade
+}
+// libadwaita's scroll-edge shades (scrolledwindow.undershoot-top/-bottom, 1.8): a 1px line and a 4px
+// fade at 75% of the sidebar's shade colour (#000006 at 7% light, 25% dark), at the top while the
+// list is scrolled down and at the bottom while more is below. Read from the list's handle, like
+// the scroller, so they follow the same redraws.
+export function undershoots(offset, content, viewport) {
+  if (!(viewport > 0) || !(content > viewport + 1)) return { top: false, bottom: false };
+  return { top: offset > 0.5, bottom: offset + viewport < content - 1 };
+}
+function shadeColor(background) {
+  const dark = parseInt(String(background ?? "#000000").slice(1, 3), 16) < 128;
+  return `#000006${Math.round((dark ? 0.25 : 0.07) * 0.75 * 255).toString(16).padStart(2, "0")}`;
+}
+function gradientFill(angle, from, to) {
+  const rect = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
+  return globalThis.window.paint_path(rect, Background.linear_gradient(angle, from, to)).absolute().top(0).left(0).size_full();
+}
+// The handle holds the sizes of the last layout, so a redraw for new rows still sees the old ones:
+// a frame later, look again and redraw if they changed. A resize doesn't redraw the view at all:
+// the list's frame asks for one (on_size_change).
+const handleSizes = (h) => { try { return `${h.offset().y}|${h.content_size().height}|${h.viewport_size().height}`; } catch { return ""; } };
+function undershoot(view, handle, t, cx) {
+  let off, content, viewport;
+  try { off = handle.offset().y; content = handle.content_size().height; viewport = handle.viewport_size().height; } catch { return []; }
+  view.undershootSeen = `${off}|${content}|${viewport}`;
+  if (!view.undershootCheck) {
+    view.undershootCheck = true;
+    cx.timer.after(16, (cx) => { view.undershootCheck = false; if (handleSizes(handle) !== view.undershootSeen) cx.notify(); });
+  }
+  const edges = undershoots(off, content, viewport);
+  const c = shadeColor(t.background), clear = `${c.slice(0, 7)}00`;
+  const band = (id) => div().id(id).absolute().left(0).right(0).h(5);
+  return [
+    ...(edges.top ? [band("undershoot-top").top(0).border_t(1).border_color(c).child(gradientFill(180, c, clear))] : []),
+    ...(edges.bottom ? [band("undershoot-bottom").bottom(0).border_b(1).border_color(c).child(gradientFill(0, c, clear))] : []),
+  ];
 }
 function scroller(view, key, handle, t) {
   let off, content, viewport;
@@ -556,11 +592,12 @@ export default class Agents extends View {
         el.child(div().px(12).text_size(13.54).text_color(t.dim).child("No agent status yet. Agents show up here when they report their status. Older versions and agents inside tmux may not.")),
       )
       // The list scrolls bare; the GNOME-style scroller is drawn over it (see scroller).
-      .child(div().relative().flex_1().min_h(0).child(v_flex().id("ag-list").size_full().px(collapsed ? 0 : 8).overflow_y_scroll().track_scroll(this.scroll)
+      .child(div().relative().flex_1().min_h(0).on_size_change((_size, cx) => cx.notify()).child(v_flex().id("ag-list").size_full().px(collapsed ? 0 : 8).overflow_y_scroll().track_scroll(this.scroll)
         .on_scroll_wheel((_e, cx) => scrollerTouch(this, "agents", cx)).children(rows)
         // Agent drags (see DRAG_PX).
         .on_window_mouse_move((e, cx) => this.dragMove(e, cx))
         .on_window_mouse_up("left", (_e, cx) => this.dragEnd(cx)))
+        .children(undershoot(this, this.scroll, t, cx))
         .child(scroller(this, "agents", this.scroll, t) ?? div())), cx);
   }
 }

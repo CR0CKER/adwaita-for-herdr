@@ -99,7 +99,9 @@ that the layout loads; bold text is then really bold.
 - Adwaita symbolic icons in place of Herdr's for search, the sidebar toggle, settings, add, folders,
   computers and the rest that have an Adwaita counterpart.
 - Lists scroll with libadwaita's overlay scrollbar: a thin rounded bar that shows while you scroll
-  and fades out after, in the Spaces and Agents lists and the Files tree.
+  and fades out after, in the Spaces and Agents lists and the Files tree. A list longer than its
+  space gets libadwaita's scroll-edge shade (a 1px line and a short fade) at the bottom while more
+  is below, and at the top once scrolled down.
 - GNOME Files' separator between Spaces and Agents; no other lines. The sidebar meets the content
   with libadwaita's sidebar shade.
 - The sidebar toggle sits at the start of the content header bar, as in libadwaita's split views

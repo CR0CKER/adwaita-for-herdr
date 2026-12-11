@@ -4,6 +4,9 @@
 
 First version, built and installed locally.
 
+- 2026-12-11: the Spaces and Agents lists and the Files tree show libadwaita's scroll-edge shade
+  when they're longer than their space: a line and a short fade at the bottom while more is below,
+  and at the top once scrolled down.
 - 2026-12-10: the ☰ main menu has Reload Chats. When another mod is reloaded (an install or an
   edit of its files), an open herdr-chat chat can freeze: no new replies, sends never arrive. Reload
   Chats makes Herdr rebuild every chat view; the reply appears, and a message that hung must be

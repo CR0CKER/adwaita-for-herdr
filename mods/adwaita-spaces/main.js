@@ -3,7 +3,7 @@
 // its first terminal is in now, only where unusual: branch, ahead/behind. Agent state lives in the agents list, not here. Click to
 // switch, right-click for its menu, drag to reorder.
 
-import { View, div, svg, image } from "gpui-kit";
+import { View, div, svg, image, PathBuilder, Background } from "gpui-kit";
 import { v_flex, h_flex, ScrollHandle, HoverCard } from "gpui-base";
 // A GNOME-style overlay scrollbar. Herdr's built-in bar is a flat, square-ended grey slab that
 // can't be styled, so the list scrolls bare (overflow_y_scroll + a ScrollHandle) and this draws
@@ -17,6 +17,42 @@ function scrollerTouch(view, key, cx) {
   (view.scrolledAt ??= {})[key] = Date.now();
   cx.timer.after(16, (cx) => cx.notify()); // the new offset is there on the next frame
   cx.timer.after(SCROLLER.holdMs + 20, (cx) => cx.notify()); // then fade
+}
+// libadwaita's scroll-edge shades (scrolledwindow.undershoot-top/-bottom, 1.8): a 1px line and a 4px
+// fade at 75% of the sidebar's shade colour (#000006 at 7% light, 25% dark), at the top while the
+// list is scrolled down and at the bottom while more is below. Read from the list's handle, like
+// the scroller, so they follow the same redraws.
+export function undershoots(offset, content, viewport) {
+  if (!(viewport > 0) || !(content > viewport + 1)) return { top: false, bottom: false };
+  return { top: offset > 0.5, bottom: offset + viewport < content - 1 };
+}
+function shadeColor(background) {
+  const dark = parseInt(String(background ?? "#000000").slice(1, 3), 16) < 128;
+  return `#000006${Math.round((dark ? 0.25 : 0.07) * 0.75 * 255).toString(16).padStart(2, "0")}`;
+}
+function gradientFill(angle, from, to) {
+  const rect = PathBuilder.fill().move_to("0%", "0%").line_to("100%", "0%").line_to("100%", "100%").line_to("0%", "100%").close().build();
+  return globalThis.window.paint_path(rect, Background.linear_gradient(angle, from, to)).absolute().top(0).left(0).size_full();
+}
+// The handle holds the sizes of the last layout, so a redraw for new rows still sees the old ones:
+// a frame later, look again and redraw if they changed. A resize doesn't redraw the view at all:
+// the list's frame asks for one (on_size_change).
+const handleSizes = (h) => { try { return `${h.offset().y}|${h.content_size().height}|${h.viewport_size().height}`; } catch { return ""; } };
+function undershoot(view, handle, t, cx) {
+  let off, content, viewport;
+  try { off = handle.offset().y; content = handle.content_size().height; viewport = handle.viewport_size().height; } catch { return []; }
+  view.undershootSeen = `${off}|${content}|${viewport}`;
+  if (!view.undershootCheck) {
+    view.undershootCheck = true;
+    cx.timer.after(16, (cx) => { view.undershootCheck = false; if (handleSizes(handle) !== view.undershootSeen) cx.notify(); });
+  }
+  const edges = undershoots(off, content, viewport);
+  const c = shadeColor(t.background), clear = `${c.slice(0, 7)}00`;
+  const band = (id) => div().id(id).absolute().left(0).right(0).h(5);
+  return [
+    ...(edges.top ? [band("undershoot-top").top(0).border_t(1).border_color(c).child(gradientFill(180, c, clear))] : []),
+    ...(edges.bottom ? [band("undershoot-bottom").bottom(0).border_b(1).border_color(c).child(gradientFill(0, c, clear))] : []),
+  ];
 }
 function scroller(view, key, handle, t) {
   let off, content, viewport;
@@ -979,7 +1015,7 @@ export default class Spaces extends View {
           .on_click(() => run("space.new")).child(svg("mods/adwaita-chrome/plus.svg").size(16))))
       // The list scrolls bare; the GNOME-style scroller is drawn over it (see scroller). No bottom
       // padding in the open sidebar: it made a list that fits scroll by 14px (and so show a bar).
-      .child(div().relative().flex_1().min_h(0).child(v_flex().id("spaces-list").size_full().px(collapsed ? 0 : 8).when(collapsed, (el) => el.pb(14)).overflow_y_scroll().track_scroll(this.scroll)
+      .child(div().relative().flex_1().min_h(0).on_size_change((_size, cx) => cx.notify()).child(v_flex().id("spaces-list").size_full().px(collapsed ? 0 : 8).when(collapsed, (el) => el.pb(14)).overflow_y_scroll().track_scroll(this.scroll)
         .on_scroll_wheel((_e, cx) => scrollerTouch(this, "spaces", cx))
         // A block above (another mod's) growing, or the window resizing, shrinks this list and can push the active space out.
         .on_size_change((_size, cx) => { if (this.activeAt >= 0) { this.scroll.scroll_to_item(this.activeAt); cx.notify(); } })
@@ -988,6 +1024,7 @@ export default class Spaces extends View {
         .on_window_mouse_move((e, cx) => this.dragMove(e, cx))
         .on_window_mouse_up("left", (_e, cx) => this.dragEnd(cx))
         .children(list))
+        .children(undershoot(this, this.scroll, t, cx))
         .child(scroller(this, "spaces", this.scroll, t) ?? div())), cx);
   }
 }
