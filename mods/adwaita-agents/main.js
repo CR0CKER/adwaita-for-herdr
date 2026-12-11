@@ -563,8 +563,9 @@ export default class Agents extends View {
       .bg(t.chrome)
       .text_size(14.67)
       // GNOME Files' section separator (libadwaita .navigation-sidebar > separator): 1px of the
-      // text colour at 15%, 6px around it, flush with the rows' edges.
-      .child(div().flex_none().h(1).mx(8).my(6).bg(t.foreground + "26"))
+      // text colour at 15%, 6px around it, flush with the rows' edges. It sits on the block's top
+      // edge, where Herdr's handle between Spaces and Agents is (the 6px above it are Spaces').
+      .child(div().flex_none().h(1).mx(8).mb(6).bg(t.foreground + "26"))
       .when(!collapsed, (el) =>
         el.child(
           h_flex()

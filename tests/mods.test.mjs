@@ -218,7 +218,10 @@ test("the panel style: the sidebar colour and its line, as the left sidebar; the
   assert.equal(dark.icon, 14);
   assert.equal(dark.list.padX, 8);
   const agents = readFileSync(join(here, "..", "mods", "adwaita-agents", "main.js"), "utf8");
-  assert.match(agents, /h\(1\)\.mx\(8\)\.my\(6\)\.bg\(t\.foreground \+ "26"\)/);
+  // The 6px around it are split so the line sits on the blocks' edge, on Herdr's drag handle:
+  // below it in Agents, above it as the bottom of Spaces.
+  assert.match(agents, /h\(1\)\.mx\(8\)\.mb\(6\)\.bg\(t\.foreground \+ "26"\)/);
+  assert.match(readFileSync(join(here, "..", "mods", "adwaita-spaces", "main.js"), "utf8"), /return fade\(this, v_flex\(\)\.size_full\(\)\.min_h\(0\)\.pb\(6\)/);
   assert.match(agents, /text_size\(12\.98\)\.font_medium\(\)\.text_color\(t\.dim\)\.child\("Agents"\)/);
   for (const mod of ["adwaita-files", "adwaita-changes", "adwaita-tabs"]) {
     const src = readFileSync(join(here, "..", "mods", mod, "main.js"), "utf8");

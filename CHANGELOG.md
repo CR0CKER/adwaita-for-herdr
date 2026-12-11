@@ -4,6 +4,8 @@
 
 First version, built and installed locally.
 
+- 2026-12-11: the line between Spaces and Agents sits on the edge you drag to resize them; the
+  grab spot was 6px above it.
 - 2026-12-11: the Spaces and Agents lists and the Files tree show libadwaita's scroll-edge shade
   when they're longer than their space: a line and a short fade at the bottom while more is below,
   and at the top once scrolled down.

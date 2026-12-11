@@ -1007,7 +1007,9 @@ export default class Spaces extends View {
       this.revealedAt = this.activeAt;
       if (this.activeAt >= 0) this.scroll.scroll_to_item(this.activeAt);
     }
-    return fade(this, v_flex().size_full().min_h(0).bg(t.chrome).text_size(14.67)
+    // pb(6): the space above the Agents separator, which sits on the edge between the two blocks
+    // so that Herdr's drag handle is on the line.
+    return fade(this, v_flex().size_full().min_h(0).pb(6).bg(t.chrome).text_size(14.67)
       .child(h_flex().h(31).pl(16).pr(10).items_center().justify_between().text_size(12.98).text_color(t.dim)
         .when(collapsed, el => el.pl(0).pr(0).justify_center())
         .when(!collapsed, el => el.child("Spaces"))
