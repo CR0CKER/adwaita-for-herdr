@@ -4,6 +4,7 @@
 
 First version, built and installed locally.
 
+- 2026-12-29: a panel from `tab-buttons.json` can have a key: bind `adwaita-tabs.panel-<mod>`.
 - 2026-12-29: the side panels (Files, Changes, and panels from `tab-buttons.json`) are GNOME utility
   panes: part of the content, below the tab bar, on the terminals' background with one thin line
   between them, instead of a full-height column in the sidebar's colour. They have no title bar; Files

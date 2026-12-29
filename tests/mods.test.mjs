@@ -28,7 +28,7 @@ async function load(mod, names, stubs = {}) {
 
 // ---- adwaita-tabs: herdr-chat's chats, tab-buttons.json -------------------------------------
 
-const tabs = await load("adwaita-tabs", ["CHATS_SCRIPT", "parseChats", "chatTab", "parseButtons", "addPanels", "endControls", "reorderIndex"]);
+const tabs = await load("adwaita-tabs", ["CHATS_SCRIPT", "parseChats", "chatTab", "parseButtons", "addPanels", "panelCommand", "endControls", "reorderIndex"]);
 
 test("a chat whose tab is in a space here is here", () => {
   assert.equal(tabs.chatTab({ space: "s1", tab: "t1" }, [{ id: "s1", tabs: [{ id: "t1" }] }]), "here");
@@ -93,6 +93,16 @@ test("a panel entry gets a block in the panel, once", () => {
   assert.equal(tabs.addPanels(tree, entries), true);
   assert.deepEqual(tree.children[0].children[0].children.map((c) => c.id), ["files", "panel-notes"]);
   assert.equal(tabs.addPanels(tree, entries), false);
+});
+
+test("a command opens a panel the layout has, and nothing else", () => {
+  const body = { children: [{ id: "files" }, { id: "panel-notes" }] };
+  assert.equal(tabs.panelCommand("files", body), true);
+  assert.equal(tabs.panelCommand("panel-notes", body), true);
+  assert.equal(tabs.panelCommand("panel-gone", body), false);
+  assert.equal(tabs.panelCommand("changes", body), false);
+  assert.equal(tabs.panelCommand("statusbar", { children: [{ id: "statusbar" }] }), false);
+  assert.equal(tabs.panelCommand("files", null), false);
 });
 
 test("a layout without panel-body gets no panels", () => {

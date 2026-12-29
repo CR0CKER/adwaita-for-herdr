@@ -161,7 +161,9 @@ flat icon button at the tab bar's end. The file is yours, so reinstalling the la
 A click opens that mod as an invisible 1×1 window with the focused terminal's `terminal`, `pane`,
 `tab`, `space` and `cwd` in its props; the mod does its work and closes itself. An entry with
 `"panel": true` is a side panel instead, next to Files and Changes: its button slides the panel
-open on that mod.
+open on that mod. To open it with a key, bind `adwaita-tabs.panel-<mod>` in `keys.json` under
+`layout:Adwaita`, e.g. `"ctrl-shift-m": "adwaita-tabs.panel-my-panel"` (Files and Changes:
+`adwaita-tabs.files`, `adwaita-tabs.changes`).
 
 **Dragging:**
 - Drag a tab along the tab bar to reorder it: it dims, a picture of it follows the pointer and an

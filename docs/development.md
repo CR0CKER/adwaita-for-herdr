@@ -130,7 +130,7 @@ that command.
   layout's `panel` column is `main`'s sibling in `work-body`. The panel
   has no background of its own: each mod draws the terminals' background and the 1px line. `panelStyle()` (shared `panel.style`) gives panel mods from `tab-buttons.json` the same look.
   The tab bar spans the content, so it draws the window controls itself, at its end.
-  `adwaita-tabs.files` / `.changes` toggle the panels as their buttons do (used to test the slide
+  `adwaita-tabs.files` / `.changes` / `.panel-<mod>` toggle the panels as their buttons do (used to test the slide
   without a click).
 - **herdr-chat** (a separate mod, github.com/CR0CKER/herdr-chat; its `docs/protocol.md` has the
   details): adwaita-tabs and adwaita-new-menu check for `mods/herdr-chat/mod.json` and only then

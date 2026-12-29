@@ -305,6 +305,11 @@ function ensurePanels(entries, tried) {
   if (addPanels(tree, want)) run("layout.set", { layout: tree });
 }
 
+// Whether a command names a panel of this layout: "files", "changes" or "panel-<mod>".
+function panelCommand(command, body) {
+  return (command === "files" || command === "changes" || /^panel-./.test(command ?? "")) && Boolean(body?.children?.some((c) => c.id === command));
+}
+
 function runButton(b) {
   const f = focused() ?? {};
   openOverlay({ mod: b.mod, kind: "window", frame: "none", width: 1, height: 1, at: { x: 0, y: 0 },
@@ -336,13 +341,13 @@ export default class Tabs extends View {
   init(_props, cx) {
     // keys.json's layout:Adwaita sends "adwaita-tabs.sidebar" (Ctrl+Shift+B, F9): the same
     // toggle as the button, not Herdr's hide-entirely.
-    // adwaita-tabs.files / .changes toggle those panels as their buttons do; .statusbar shows or
-    // hides the status bar.
+    // adwaita-tabs.files / .changes, and .panel-<mod> for one from tab-buttons.json, toggle those
+    // panels as their buttons do; .statusbar shows or hides the status bar.
     if (!checking()) cx.spawn(async (acx) => {
       for (;;) {
         const command = await nextCommand();
         if (command === "sidebar") toggleSidebar(null, acx);
-        else if (command === "files" || command === "changes") togglePanel(command, acx);
+        else if (panelCommand(command, find(layout(), "panel-body"))) togglePanel(command, acx);
         else if (command === "chat") chatSwitch();
         else if (command === "statusbar") toggleStatusBar(acx);
       }
