@@ -47,8 +47,8 @@ The theme uses four layers, by how well they survive Herdr updates:
 | `mods/adwaita-chrome` | sidebar header (search · centred bold title · ☰; the toggle only on macOS), footer (Add machine; ☰ in the rail), Adwaita icons, `fonts/`, sidebar slide | copy of `workspace-chrome` |
 | `mods/adwaita-spaces` | Spaces list: 36px rows, 9px radius; the whole rail (badges, agents under them, active-agent bar, hover cards, `icons/claude.svg` fixed copy); hides the Agents block when dragged to the rail | copy of `spaces` |
 | `mods/adwaita-agents` | Agents list: Files separator on top, 36px rows; draws nothing on the rail; rows are agent-drag sources | copy of `agents` |
-| `mods/adwaita-files` | Files panel as a GNOME end-side panel (no header, navigation list, ⋮ view menu as a `Popover`): sort by name / modified / created (one `find -exec stat` per folder, BSD or GNU `stat`), hide dot files, keeps its open width while the panel slides; 11pt, Adwaita icons | copy of `files` |
-| `mods/adwaita-changes` | Changes panel as a GNOME end-side panel: boxed list, diff card, entry row, pill button, status page (only `render()` differs) | copy of `changes` |
+| `mods/adwaita-files` | Files panel as a utility pane (navigation list, ⋮ view menu as a `Popover`): sort by name / modified / created (one `find -exec stat` per folder, BSD or GNU `stat`), hide dot files, keeps its open width while the panel slides; 11pt, Adwaita icons | copy of `files` |
+| `mods/adwaita-changes` | Changes panel as a utility pane: boxed list, diff card, entry row, pill button, status page (only `render()` differs) | copy of `changes` |
 | `mods/adwaita-pane` | split-pane header without its line | copy of `pane` |
 | `mods/adwaita-status` | status bar in the terminal colour, no line, no palette hint | copy of `workspace-status` |
 | `mods/adwaita-picker` | Go to… dialog: close button, bold title | copy of `picker` |
@@ -124,22 +124,14 @@ that command.
   stopped at 280 and then vanished; the layout's `min` is 1. adwaita-files keeps the same element
   structure during and outside the slide (switching it mid-slide rebuilt the list) and reads the
   open width from shared `panel.slide`.
-- **Full-height side panel:** the layout's `panel` column sits beside `work` at the root: a
-  47px `panel-head` stack (`files-head`, `changes-head`, `window_drag`) over the `panel-body` stack;
-  adwaita-tabs' `selectPanel()` switches both. Each header is the panel's own mod with
-  `props.header` (its `init` returns early, so only the list copy scans). The two copies talk
-  through shared state: `files.sort`, `files.showHidden` (the ⋮ menu), `files.root` (the title),
-  `files.file` (the shown file; Back clears it). Window controls: adwaita-tabs draws them in a `Popup`
-  anchored 40px past the window's corner: Herdr clamps a popup a few px inside the window
-  (measured: the × came 2.4px further in and 1.8px lower than in the tab bar, and offsets didn't
-  move it 1:1), so anchoring past the corner leaves the clamp to place it identically in every
-  state; measured pixel-identical closed, open and in rapid shots mid-slide. `herdr-app shot`
-  works while the window is covered (the GNOME screencast doesn't). The headers keep the controls'
-  room (`adwaita.controls`, GNOME's button layout). `adwaita-tabs.files` / `.changes` toggle the
-  panels as their buttons do (used to test the slide without a click). The layout's
-  The panel column's `"background": "chrome"` is the sidebar colour (libadwaita's, as the left
-  sidebar; until 2026-12-05 the secondary sidebar colour, which libadwaita keeps for a sidebar nested
-  in a content pane); its line is `sidebar_border`, as the divider's.
+- **Side panels inside the content** (2026-12-29, GNOME utility panes; cards as in the macOS theme
+  were tried and dropped the same day; before that a full-height
+  column at the root in the sidebar colour, with a `panel-head` stack in the window's top row): the
+  layout's `panel` column is `main`'s sibling in `work-body`. The panel
+  has no background of its own: each mod draws the terminals' background and the 1px line. `panelStyle()` (shared `panel.style`) gives panel mods from `tab-buttons.json` the same look.
+  The tab bar spans the content, so it draws the window controls itself, at its end.
+  `adwaita-tabs.files` / `.changes` toggle the panels as their buttons do (used to test the slide
+  without a click).
 - **herdr-chat** (a separate mod, github.com/CR0CKER/herdr-chat; its `docs/protocol.md` has the
   details): adwaita-tabs and adwaita-new-menu check for `mods/herdr-chat/mod.json` and only then
   show the chat toggle and the "Chat with Claude" row. A chat tab is one whose pane is the

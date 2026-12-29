@@ -6,7 +6,7 @@
 // suggested-action pill button. 11pt text. Only render() differs from Herdr 0.1.18's changes mod.
 import { View, div, svg } from "gpui-kit";
 import { v_flex, h_flex, InputState, Input, Scrollbar, v_virtual_list } from "gpui-base";
-import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, props, layout, shared, run } from "herdr";
+import { spaces, panes, focused, exec, readTextFile, watchFolder, theme, settings, window, layout, shared, run } from "herdr";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -96,7 +96,6 @@ function diffRows(lines) {
 
 export default class Changes extends View {
   init(_props, cx) {
-    if (props()?.header) return; // the top-bar copy only draws the header (see header())
     this.files = []; this.rows = []; this.longest = 0; this.gutterChars = 4; this.message = ""; this.handle = cx.focus_handle();
     this.input = InputState.new({ placeholder: "Commit message" });
     this.input.on("change", (_e, cx) => {
@@ -300,42 +299,25 @@ export default class Changes extends View {
       .child(div().flex_1().min_w(0).truncate().child(text));
   }
 
-  // The panel's header bar in the window's top bar (the layout's panel-head stack, level with the
-  // tab bar; window_drag): the title centred, and room at the end for the window controls, which
-  // adwaita-tabs draws there (GNOME's button layout, shared as "adwaita.controls").
-  header(t, sliding) {
-    const tint = (hex, a) => String(hex ?? "#000000").slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
-    const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
-    const line = t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd");
-    const find = (n, id) => { if (n?.id === id) return n; for (const c of n?.children ?? []) { const r = find(c, id); if (r) return r; } return null; };
-    const w = window(), panel = find(layout(), "panel");
-    const open = Boolean(w?.buttons) && panel && !panel.hidden;
-    return h_flex().relative().size_full().min_w(0).px(6).gap(6).items_center().justify_end().border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)
-      .child(div().absolute().left(0).right(0).top(0).bottom(0).flex().items_center().justify_center().px(90)
-        // Hidden while the panel slides (it would pass under the window controls), faded in after.
-        .child(div().max_w_full().truncate().font_bold().opacity(sliding ? 0 : 1).transition("opacity", { duration: 180, easing: "ease-out" }).child("Changes")))
-      // Room for the window controls, which adwaita-tabs draws pinned to the window's corner.
-      .when(open, el => { const n = (shared("adwaita.controls") ?? ["close"]).length; return el.child(div().w(n * 34 + (n - 1) * 3).flex_none()); });
+  render(cx) {
+    // While the panel slides (adwaita-tabs' "panel.slide"), keep the open width and ride the edge.
+    const slide = shared("panel.slide"), find = (n, id) => { if (n?.id === id) return n; for (const c of n?.children ?? []) { const r = find(c, id); if (r) return r; } return null; };
+    const px = find(layout(), "panel")?.size?.px;
+    const sliding = Boolean(slide) && Date.now() < slide.until && typeof px === "number" && px < slide.open;
+    if (slide && Date.now() < slide.until && this.slideSeen !== slide.id) { this.slideSeen = slide.id; cx.timer.after(Math.max(0, slide.until - Date.now()) + 10, (cx) => cx.notify()); }
+    return div().id("changes-frame").size_full().overflow_hidden().child(div().id("changes-ride").h_full().flex_none()
+      .when(sliding, (d) => d.w(slide.open)).when(!sliding, (d) => d.w_full()).child(this.panel(cx)));
   }
 
-  render(cx) {
-    if (props()?.header) {
-      // While the panel slides (adwaita-tabs' "panel.slide"), keep the open width and ride the edge.
-      const slide = shared("panel.slide"), find = (n, id) => { if (n?.id === id) return n; for (const c of n?.children ?? []) { const r = find(c, id); if (r) return r; } return null; };
-      const px = find(layout(), "panel")?.size?.px;
-      const sliding = Boolean(slide) && Date.now() < slide.until && typeof px === "number" && px < slide.open;
-      if (slide && Date.now() < slide.until && this.slideSeen !== slide.id) { this.slideSeen = slide.id; cx.timer.after(Math.max(0, slide.until - Date.now()) + 10, (cx) => cx.notify()); }
-      return div().size_full().overflow_hidden().child(div().h_full().flex_none()
-        .when(sliding, (d) => d.w(slide.open)).when(!sliding, (d) => d.w_full()).child(this.header(theme(), sliding)));
-    }
+  // A utility pane beside the terminals, as Files' panel().
+  panel(cx) {
     if (key() !== this.context?.key) this.refresh(cx);
     else this.refreshIfDue(cx);
     const t = theme(), size = settings().font_size, add = this.files.reduce((n, f) => n + f.add, 0), del = this.files.reduce((n, f) => n + f.del, 0);
     const enabled = Boolean(this.message.trim() && this.root && !this.busy && !this.loading);
     const tint = (hex, a) => String(hex ?? "#000000").slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
     const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
-    // The sidebar (secondary: ours sits inside the left sidebar's split view) and libadwaita's card.
-    const bg = t.chrome ?? (dark ? "#2e2e32" : "#ebebed"), line = t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd");
+    // libadwaita's card, for the lists.
     const card = dark ? "#ffffff14" : "#ffffff", cardLine = tint(t.foreground, dark ? 0 : 0.08), sep = tint(t.foreground, 0.12);
     const heading = (title, suffix) => h_flex().min_h(34).flex_none().px(12).gap(8).items_center()
       .child(div().flex_1().min_w(0).truncate().font_bold().child(title)).when(Boolean(suffix), el => el.child(suffix));
@@ -364,13 +346,13 @@ export default class Changes extends View {
       const [title, description] = this.loading ? ["Loading Changes", ""]
         : this.error ? ["Not a Git Repository", "The focused terminal's folder isn't under version control"]
         : this.root ? ["No Changes", "Everything in this repository is committed"] : ["No Folder", "Focus a terminal to see its repository"];
-      return v_flex().id("changes").size_full().min_h(0).overflow_hidden().bg(bg).border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)
+      return v_flex().id("changes").size_full().min_h(0).overflow_hidden().bg(t.background).border_l(1).border_color(t.border).text_color(t.foreground).text_size(14.67)
         .items_center().justify_center().px(24).gap(12)
         .child(svg("mods/adwaita-tabs/document-edit-symbolic.svg").size(64).text_color(tint(t.foreground, 0.5)))
         .child(div().text_size(20).font_bold().text_center().child(title))
         .when(Boolean(description), el => el.child(div().text_center().text_color(t.dim).child(description)));
     }
-    return v_flex().id("changes").size_full().min_h(0).overflow_hidden().bg(bg).border_l(1).border_color(line).text_color(t.foreground).text_size(14.67).track_focus(this.handle)
+    return v_flex().id("changes").size_full().min_h(0).overflow_hidden().bg(t.background).border_l(1).border_color(t.border).text_color(t.foreground).text_size(14.67).track_focus(this.handle)
       .on_key_down((e, cx) => {
         if (e.key === "escape" && this.typing) { this.typing = false; this.handle.focus(); cx.stop_propagation(); cx.notify(); }
       })

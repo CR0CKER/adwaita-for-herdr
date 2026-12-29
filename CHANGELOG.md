@@ -4,6 +4,10 @@
 
 First version, built and installed locally.
 
+- 2026-12-29: the side panels (Files, Changes, and panels from `tab-buttons.json`) are GNOME utility
+  panes: part of the content, below the tab bar, on the terminals' background with one thin line
+  between them, instead of a full-height column in the sidebar's colour. They have no title bar; Files
+  starts with the folder's name and its ⋮ menu. The window's close button stays at the end of the tab bar.
 - 2026-12-11: the line between Spaces and Agents sits on the edge you drag to resize them; the
   grab spot was 6px above it.
 - 2026-12-11: the Spaces and Agents lists and the Files tree show libadwaita's scroll-edge shade

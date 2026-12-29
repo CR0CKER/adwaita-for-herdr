@@ -86,16 +86,12 @@ test("tab buttons need a mod name; anything else reads as none", () => {
   assert.deepEqual(tabs.parseButtons(null), []);
 });
 
-test("a panel entry gets a body block and a header block, once", () => {
+test("a panel entry gets a block in the panel, once", () => {
   const tree = { id: "root", children: [{ id: "panel", children: [
-    { id: "panel-head", type: "stack", children: [{ id: "files-head" }] },
     { id: "panel-body", type: "stack", children: [{ id: "files" }] }] }] };
   const entries = [{ mod: "notes", panel: true, label: "Notes" }, { mod: "run-it" }];
   assert.equal(tabs.addPanels(tree, entries), true);
-  const [head, body] = tree.children[0].children;
-  assert.deepEqual(body.children.map((c) => c.id), ["files", "panel-notes"]);
-  assert.deepEqual(head.children.map((c) => c.id), ["files-head", "panel-notes-head"]);
-  assert.deepEqual(head.children[1].content, { mod: "adwaita-tabs", props: { panelHead: { title: "Notes" } } });
+  assert.deepEqual(tree.children[0].children[0].children.map((c) => c.id), ["files", "panel-notes"]);
   assert.equal(tabs.addPanels(tree, entries), false);
 });
 
@@ -187,27 +183,21 @@ test("the status bar counts Herdr's agents and the chats whose tabs are open", (
 
 const tabsStyle = await load("adwaita-tabs", ["panelStyle"]);
 
-// The right panels are top-level sidebars at the window's end, siblings of the left one (the layout's
-// root row: sidebar, work, panel), so libadwaita gives them the sidebar colour, not the secondary
-// one it keeps for a sidebar nested in a content pane (2026-12-05).
-test("the panel style: the sidebar colour and its line, as the left sidebar; the theme's own when it has them", () => {
+// The panels are GNOME utility panes inside the content, below the tab bar: flush, on the terminals'
+// background with one line toward them, not in the sidebar's colour (2026-12-29).
+test("the panel style: a utility pane on the terminals' background", () => {
   const dark = tabsStyle.panelStyle({ background: "#1e1e1e" });
   assert.equal(dark.look, "adwaita");
-  assert.deepEqual([dark.bg, dark.line], ["#2e2e32", "#1d1d22"]);
-  const light = tabsStyle.panelStyle({ background: "#fafafa" });
-  assert.deepEqual([light.bg, light.line], ["#ebebed", "#dbdbdd"]);
-  const own = tabsStyle.panelStyle({ background: "#fafafa", chrome: "#123456", sidebar_border: "#654321" });
-  assert.deepEqual([own.bg, own.line], ["#123456", "#654321"]);
-  // The themes hold the same values.
-  for (const [file, bg, line] of [["Adwaita-Dark.json", "#2e2e32", "#1d1d22"], ["Adwaita-Light.json", "#ebebed", "#dbdbdd"]]) {
-    const theme = JSON.parse(readFileSync(join(here, "..", "themes", file), "utf8"));
-    const colors = theme.colors ?? theme;
-    assert.deepEqual([colors.chrome, colors.sidebar_border], [bg, line], file);
-  }
-  // The layout's panel column and Files' and Changes' own drawing use them too.
+  assert.deepEqual([dark.bg, dark.line], ["#1e1e1e", "#3f3f41"]);
+  assert.deepEqual([tabsStyle.panelStyle({ background: "#fafafa" }).line], ["#e0e0e1"]);
+  assert.equal(tabsStyle.panelStyle({ background: "#fafafa", border: "#654321" }).line, "#654321");
   const lay = JSON.parse(readFileSync(join(here, "..", "layouts", "Adwaita.json"), "utf8"));
-  const panelCol = (function find(n) { if (n?.id === "panel") return n; for (const c of n?.children ?? []) { const f = find(c); if (f) return f; } return null; })(lay.root ?? lay);
-  assert.equal(panelCol.background, "chrome");
+  const find = (n, id) => { if (n?.id === id) return n; for (const c of n?.children ?? []) { const f = find(c, id); if (f) return f; } return null; };
+  const root = lay.root ?? lay, body = find(root, "work-body"), panel = find(root, "panel");
+  assert.deepEqual(body.children.map((c) => c.id), ["main", "panel"]);
+  assert.deepEqual([body.padding, body.gap], [0, 0]);
+  assert.equal(panel.background, undefined);
+  assert.equal(find(root, "panel-head"), null);
   assert.deepEqual([dark.text, dark.caption, dark.small], [14.67, 13.54, 12.41]);
   assert.deepEqual(dark.row, { radius: 9, hover: 0.04, padX: 8 });
   // As the left sidebar (adwaita-spaces, adwaita-agents): its section headings, its separator
@@ -226,8 +216,7 @@ test("the panel style: the sidebar colour and its line, as the left sidebar; the
   for (const mod of ["adwaita-files", "adwaita-changes", "adwaita-tabs"]) {
     const src = readFileSync(join(here, "..", "mods", mod, "main.js"), "utf8");
     assert.ok(!/secondary_sidebar/.test(src), `${mod} still uses the secondary sidebar colour`);
-    assert.match(src, /t\.chrome \?\? \(dark \? "#2e2e32" : "#ebebed"\)/, mod);
-    assert.match(src, /t\.sidebar_border \?\? \(dark \? "#1d1d22" : "#dbdbdd"\)/, mod);
+    assert.ok(!/t\.(chrome|sidebar_border)/.test(src), `${mod} still draws a panel as a sidebar`);
   }
 });
 

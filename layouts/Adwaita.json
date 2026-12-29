@@ -125,10 +125,44 @@
                   "lone": false
                 }
               }
+            },
+            {
+              "id": "panel",
+              "type": "column",
+              "children": [
+                {
+                  "id": "panel-body",
+                  "type": "stack",
+                  "children": [
+                    {
+                      "id": "files",
+                      "type": "block",
+                      "content": {
+                        "mod": "adwaita-files"
+                      }
+                    },
+                    {
+                      "id": "changes",
+                      "type": "block",
+                      "content": {
+                        "mod": "adwaita-changes"
+                      }
+                    }
+                  ],
+                  "active": "files"
+                }
+              ],
+              "size": {
+                "px": 368
+              },
+              "min": 1,
+              "max": 900,
+              "hidden": true
             }
           ],
           "padding": 0,
-          "gap": 0
+          "gap": 0,
+          "background": "background"
         },
         {
           "id": "status",
@@ -142,72 +176,6 @@
         }
       ],
       "resizable": false
-    },
-    {
-      "id": "panel",
-      "type": "column",
-      "children": [
-        {
-          "id": "panel-head",
-          "type": "stack",
-          "active": "files-head",
-          "size": {
-            "px": 47
-          },
-          "children": [
-            {
-              "id": "files-head",
-              "type": "block",
-              "content": {
-                "mod": "adwaita-files",
-                "props": {
-                  "header": true
-                }
-              },
-              "window_drag": true
-            },
-            {
-              "id": "changes-head",
-              "type": "block",
-              "content": {
-                "mod": "adwaita-changes",
-                "props": {
-                  "header": true
-                }
-              },
-              "window_drag": true
-            }
-          ]
-        },
-        {
-          "id": "panel-body",
-          "type": "stack",
-          "children": [
-            {
-              "id": "files",
-              "type": "block",
-              "content": {
-                "mod": "adwaita-files"
-              }
-            },
-            {
-              "id": "changes",
-              "type": "block",
-              "content": {
-                "mod": "adwaita-changes"
-              }
-            }
-          ],
-          "active": "files"
-        }
-      ],
-      "size": {
-        "px": 368
-      },
-      "min": 1,
-      "max": 900,
-      "hidden": true,
-      "background": "chrome"
     }
   ],
   "background": "canvas",

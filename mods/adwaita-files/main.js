@@ -68,7 +68,7 @@ function scroller(view, key, handle, t) {
     .opacity(shown ? 1 : 0).transition("opacity", shown ? SCROLLER.fadeIn : SCROLLER.fadeOut);
 }
 
-import { spaces, panes, focused, exec, readTextFile, appHome, watchFolder, theme, settings, window, shared, setShared, layout, props, run } from "herdr";
+import { spaces, panes, focused, exec, readTextFile, appHome, watchFolder, theme, settings, window, shared, setShared, layout, run } from "herdr";
 
 // The panels share data in one VM, but their host tasks belong to separate copies.
 const scans = globalThis[Symbol.for("herdr.repoStatus.v2")] ??= new Map();
@@ -132,9 +132,8 @@ const SORTS = [
   { id: "created", label: "Created" },
 ];
 // dot files (names starting with "."): shown unless hidden with the eye button; remembered.
-// Both live in shared state ("files.sort", "files.showHidden"): the panel's header (this mod with
-// props.header, in the top bar) sets them and the list (this mod's other copy) reads them.
-// An older choice kept in this mod's localStorage is the fallback.
+// Both live in shared state ("files.sort", "files.showHidden"), so every window's panel agrees; an
+// older choice kept in this mod's localStorage is the fallback.
 const hidingDots = () => { const v = shared("files.showHidden"); return typeof v === "boolean" ? !v : localStorage.getItem("hideDots") !== "0"; }; // GNOME Files hides them until asked
 const sortOf = () => SORTS.find((x) => x.id === (shared("files.sort") ?? localStorage.getItem("sort"))) ?? SORTS[0];
 const stamp = (entry, id) => (id === "created" ? (entry.created > 0 ? entry.created : entry.modified) : entry.modified) ?? 0;
@@ -150,46 +149,12 @@ function findNode(node, id) {
   return null;
 }
 
-// The panel as GNOME's own apps build an end-side panel (Text Editor's Document Properties,
-// Loupe's Image Properties: an AdwOverlaySplitView sidebar below the header and tab bars): no
-// header of its own (the panel's top strip, level with the tab bar, is adwaita-tabs' panelHeader);
-// libadwaita's secondary sidebar colour with its 1px shade toward the content; the content laid out as an AdwPreferencesPage (24px above and
-// below, 12px at the sides, 24px between groups), each group a bold heading with an optional
-// header-suffix button, 6px above its list.
 const tint = (hex, a) => String(hex ?? "#000000").slice(0, 7) + Math.round(a * 255).toString(16).padStart(2, "0");
 // A libadwaita flat button: 34px, 9px corners, hover 7% / pressed 16% of the text colour.
 function flatButton(t, id, icon, tooltip, onClick) {
   return div().id(id).size(34).flex_none().flex().items_center().justify_center().rounded(9).text_color(t.foreground)
     .hover(st => st.bg(tint(t.foreground, 0.07))).active(st => st.bg(tint(t.foreground, 0.16)))
     .when(Boolean(tooltip), el => el.tooltip(tooltip)).when(Boolean(onClick), el => el.on_click(onClick)).child(svg(icon).size(16));
-}
-
-// The window controls sit at the header's end while the panel shows, but adwaita-tabs draws them
-// (in a Popup pinned to the window's corner, so they don't move while the panel slides): leave
-// their room, the controls (34px each, 3px apart) and 6px before them.
-function controlsRoom() {
-  const w = window(), panel = findNode(layout(), "panel");
-  if (!w?.buttons || !panel || panel.hidden) return [];
-  const n = (shared("adwaita.controls") ?? ["close"]).length;
-  return n ? [div().w(n * 34 + (n - 1) * 3).flex_none()] : [];
-}
-
-// While the panel slides (adwaita-tabs, shared "panel.slide"), a view keeps the panel's open width,
-// left-aligned and clipped, so it rides the panel's edge instead of re-laying out every frame; one
-// redraw when the slide ends. The list does this in render(); the header copy through ride().
-function slidingNow() {
-  const slide = shared("panel.slide"), px = findNode(layout(), "panel")?.size?.px;
-  return Boolean(slide) && Date.now() < slide.until && typeof px === "number" && px < slide.open;
-}
-function ride(view, el, cx) {
-  const slide = shared("panel.slide");
-  if (slide && Date.now() < slide.until && view.slideSeen !== slide.id) {
-    view.slideSeen = slide.id;
-    cx.timer.after(Math.max(0, slide.until - Date.now()) + 10, (cx) => cx.notify());
-  }
-  const sliding = slidingNow();
-  return div().size_full().overflow_hidden().child(div().h_full().flex_none()
-    .when(sliding, (d) => d.w(slide.open)).when(!sliding, (d) => d.w_full()).child(el));
 }
 
 // An optional app per file type, from open-with.json in Herdr's folder: on Linux a desktop file
@@ -260,7 +225,6 @@ async function directory(path, on) {
 
 export default class Files extends View {
   init(_props, cx) {
-    if (props()?.header) return; // the top-bar copy only draws the header (see header())
     this.scroll = ScrollHandle.new(); // for the GNOME-style scroller
     this.saved = new Map();
     this.entries = new Map(); this.folders = new Set(); this.pending = new Set(); this.marks = {};
@@ -435,7 +399,6 @@ export default class Files extends View {
 
   show(path, cx) {
     this.code?.release(); this.code = null; this.file = path; this.fileError = null;
-    if ((shared("files.file") ?? null) !== (path ?? null)) setShared("files.file", path ?? null); // for the header
     if (!path || !cx) return;
     const context = this.context, root = this.root, on = this.on;
     cx.spawn(async cx => {
@@ -484,12 +447,6 @@ export default class Files extends View {
   }
 
   render(cx) {
-    if (props()?.header) return ride(this, this.header(theme(), cx), cx);
-    // Tell the header what it titles ("files.root"); the shown file is in "files.file" (set by
-    // show()), and the header's Back button clears it: then close the file here too.
-    const name = this.root?.split(/[\\/]/).pop() || "Files";
-    if (shared("files.root") !== name) setShared("files.root", name);
-    if (this.file && shared("files.file") !== this.file) this.show(null);
     // A choice made before the header moved to the top bar is in this copy's own localStorage, which
     // the header copy doesn't see: carry it over into the shared state once.
     if (shared("files.sort") == null && localStorage.getItem("sort")) setShared("files.sort", localStorage.getItem("sort"));
@@ -550,52 +507,36 @@ export default class Files extends View {
     });
   }
 
-  // The panel's header bar, in the window's top bar (the layout's panel-head stack, level with the
-  // tab bar; window_drag): an AdwHeaderBar with the title centred (the folder, or the shown file),
-  // Back at the start while a file is shown, the ⋮ view menu at the end, then the window controls
-  // while the panel is open (they move here from the tab bar: the window's corner). Buttons stop
-  // the press so it doesn't start a window drag.
-  header(t, cx) {
-    const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
-    const line = t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd");
-    const file = shared("files.file") ?? null;
+  // The panel's first row: the folder's name (the shown file's, with Back at the start, while one is
+  // open) and the ⋮ view menu. No title: the tab bar's filled button says which panel this is.
+  header(t) {
     const stop = (_e, cx) => cx.stop_propagation();
     const menu = Popover.new("files-view-menu").anchor("top_right")
       .open(Boolean(this.menuOpen)).on_open_change((open, cx) => { this.menuOpen = open; cx.notify(); })
-      // The button opens it itself: its press is stopped (so it doesn't start a window drag in the
-      // top bar), which also keeps the press from the popover's own trigger handling.
+      // The button opens it itself: its press is stopped, which keeps it from the popover's own
+      // trigger handling.
       .trigger(flatButton(t, "files-view", "mods/adwaita-files/view-more-symbolic.svg", "View Options",
         (_e, cx) => { this.menuOpen = !this.menuOpen; cx.notify(); }).on_mouse_down("left", stop))
       .content(this.viewMenu(t));
-    // The title centred on the header, as in an AdwHeaderBar (Back at the start while a file is shown).
-    return h_flex().relative().size_full().min_w(0).px(6).gap(6).items_center().border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)
-      .child(div().absolute().left(0).right(0).top(0).bottom(0).flex().items_center().justify_center().px(90)
-        // Hidden while the panel slides (it would pass under the window controls), faded in after.
-        .child(div().max_w_full().truncate().font_bold().opacity(slidingNow() ? 0 : 1).transition("opacity", { duration: 180, easing: "ease-out" })
-          .child(file ? file.split("/").pop() : shared("files.root") ?? "Files")))
+    const file = this.file, name = file ? file.split("/").pop() : this.root?.split(/[\\/]/).pop() ?? "Files";
+    return h_flex().h(42).flex_none().min_w(0).pl(file ? 4 : 14).pr(file ? 14 : 4).gap(file ? 4 : 8).items_center()
       .when(Boolean(file), el => el.child(flatButton(t, "files-back", "mods/adwaita-files/go-previous-symbolic.svg", "Back to Files",
-        (_e, cx) => { setShared("files.file", null); cx.notify(); }).on_mouse_down("left", stop)))
-      .child(div().flex_1())
-      // Hidden while the panel slides (it would pass under the window controls), faded in after.
-      .when(!file, el => el.child(div().flex_none().opacity(slidingNow() ? 0 : 1).transition("opacity", { duration: 180, easing: "ease-out" }).child(menu)))
-      .children(controlsRoom());
+        (_e, cx) => { this.show(null); cx.notify(); })))
+      .child(div().flex_1().min_w(0).truncate().font_bold().child(name))
+      .when(!file, el => el.child(div().flex_none().child(menu)));
   }
 
+  // A GNOME utility pane (HIG: secondary to the main view, at its end, under the header bar both
+  // share): flush with the window's edges, on the terminals' background, one line between them
+  // (2026-12-29; as Text Editor's Document Properties, without its tint, so it reads as part of the content).
   panel(t, font, cx) {
-    // libadwaita's sidebar colour and its dark 1px shade toward the content (sidebar_border_color), as
-    // the left sidebar and adwaita-changes: the panel is a top-level sidebar at the window's end, not
-    // one nested in the content (that one would take the secondary sidebar colour; 2026-12-05).
-    const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
-    const bg = t.chrome ?? (dark ? "#2e2e32" : "#ebebed"), line = t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd");
     const caption = (text) => div().px(12).pt(6).text_size(13.54).text_color(t.dim).child(text);
     // The page: 24px above and below, the list rows 6px from the panel's sides (.navigation-sidebar).
     const page = this.file
-      ? v_flex().flex_1().min_h(0).px(12).pt(6).pb(12)
-          // The preview in a card (12px corners) on the view background.
-          .child(div().flex_1().min_h(0).rounded(12).overflow_hidden().bg(t.background).border_1().border_color(tint(t.foreground, 0.08))
-            .child(this.code
-              ? Editor.new(this.code).font_family(font.font_family).text_size(font.font_size).size_full()
-              : div().p(12).text_color(t.dim).child(this.fileError || "Loading file…")))
+      ? div().flex_1().min_h(0).pb(6)
+          .child(this.code
+            ? Editor.new(this.code).font_family(font.font_family).text_size(font.font_size).size_full()
+            : div().p(12).text_color(t.dim).child(this.fileError || "Loading file…"))
       // The tree scrolls bare; the GNOME-style scroller is drawn over it (see scroller).
       : div().relative().flex_1().min_h(0).on_size_change((_size, cx) => cx.notify()).child(v_flex().id("files-tree").size_full().overflow_y_scroll().track_scroll(this.scroll).pt(6).pb(24)
           .on_scroll_wheel((_e, cx) => scrollerTouch(this, "files", cx))
@@ -604,8 +545,8 @@ export default class Files extends View {
           .when(this.limited, el => el.child(caption("File list limited to 500 entries per folder and 5,000 total"))))
           .children(undershoot(this, this.scroll, t, cx))
         .child(scroller(this, "files", this.scroll, t) ?? div());
-    return v_flex().id("files").size_full().min_h(0).overflow_hidden().bg(bg).border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)
-      .child(page);
+    return v_flex().id("files").size_full().min_h(0).overflow_hidden().bg(t.background).border_l(1).border_color(t.border).text_color(t.foreground).text_size(14.67)
+      .child(this.header(t)).child(page);
   }
 
 }

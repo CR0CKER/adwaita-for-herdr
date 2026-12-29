@@ -122,16 +122,13 @@ that the layout loads; bold text is then really bold.
   - Resting the pointer on a badge or icon shows a card: name, folder, shortcut (Alt+1–9), agents
     and status.
 
-**Side panels (Files, Changes):** built the way GNOME Text Editor and Image Viewer build theirs.
+**Side panels (Files, Changes):** GNOME utility panes: part of the content, not a second sidebar.
 - Toggled by icon-only buttons at the end of the tab bar (a folder for Files, a pencil for
   Changes), sliding open and shut (250 ms, like the sidebar).
-- They run the window's full height, as GNOME's full-height panes do: the tab bar's icons end at the
-  panel's edge. Level with the tab bar, each panel has its own header bar (it drags the window): the
-  title centred, its buttons, and while it's open the window's close button at the corner (back in
-  the tab bar when it closes).
-- libadwaita's secondary sidebar grey with its dark shade line toward the terminals.
+- They open below the tab bar, which spans both, on the terminals' background, with one thin line
+  between them. No title: the filled button shows which one is open.
 - **Files** lists the folder like GNOME Files' sidebar (36px rows, expander arrows), titled by the
-  folder's name (or the shown file's, with a Back button). Its ⋮ view menu in the header
+  folder's name (or the shown file's, with a Back button). Its ⋮ view menu at the top
   sorts by **Name**, **Modified** or **Created** (newest first, dates as GNOME Files writes them)
   and has **Show Hidden Files**, off by default as in GNOME. Both are remembered.
   **Click** a file to open it in its default app, as GNOME Files does; **Alt+click** previews it in
@@ -164,7 +161,7 @@ flat icon button at the tab bar's end. The file is yours, so reinstalling the la
 A click opens that mod as an invisible 1×1 window with the focused terminal's `terminal`, `pane`,
 `tab`, `space` and `cwd` in its props; the mod does its work and closes itself. An entry with
 `"panel": true` is a side panel instead, next to Files and Changes: its button slides the panel
-open on that mod, with a header bar titled by its `label`.
+open on that mod.
 
 **Dragging:**
 - Drag a tab along the tab bar to reorder it: it dims, a picture of it follows the pointer and an

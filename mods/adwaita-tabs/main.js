@@ -64,11 +64,7 @@ function find(node, id) {
 // meanwhile, and a click mid-slide counts from that slide's width. The layout's panel `min` is 1:
 // Herdr's 280 silently clamps layout.resize, so a close stopped at 280 and then vanished.
 const PANEL_MIN = 1, PANEL_STEPS = 15; // a sliver this thin, so hiding it at the end shows no jump
-// The panel's body and its header (in the window's top bar) are two stacks: switch both.
-function selectPanel(child) {
-  run("layout.select", { stack: "panel-body", child });
-  if (find(layout(), "panel-head")) run("layout.select", { stack: "panel-head", child: `${child}-head` });
-}
+const selectPanel = (child) => run("layout.select", { stack: "panel-body", child });
 // The shown tab as a chat or as Claude Code's terminal app, switched by herdr-chat (if installed:
 // github.com/CR0CKER/herdr-chat), which opens as an invisible overlay to do it. The chat button
 // and the adwaita-tabs.chat command.
@@ -275,9 +271,8 @@ function reorderIndex(from, to, after) {
 // A click opens that mod as an invisible 1×1 window with props {terminal, pane, tab, space, cwd}
 // of the focused terminal; the mod does its work and closes itself (`closeOverlay(props().overlay)`).
 // An entry with "panel": true is a side panel instead, like Files and Changes: its mod gets a block
-// `panel-<mod>` in the layout's panel-body stack, and a header `panel-<mod>-head` in panel-head
-// (this mod with props.panelHead: the entry's label centred, as Files' header), both added with
-// layout.set when missing, so they come back after a reinstall; its button slides the panel open on it.
+// `panel-<mod>` in the layout's panel-body stack, added with layout.set when missing, so it comes back
+// after a reinstall; its button slides the panel open on it.
 const BUTTONS_FILE = "tab-buttons.json";
 const panelId = (b) => `panel-${b.mod}`;
 
@@ -291,17 +286,12 @@ export function parseButtons(text) {
 // Adds missing panel blocks to `tree` (a copy of the live layout, so the person's sizes and hidden
 // states are kept; layout.set alone would fall back to the file's); true if it added any.
 export function addPanels(tree, entries) {
-  const body = find(tree, "panel-body"), head = find(tree, "panel-head");
+  const body = find(tree, "panel-body");
   if (!body || !Array.isArray(body.children)) return false;
   let added = false;
   for (const b of entries.filter((x) => x.panel)) {
     if (!body.children.some((c) => c.id === panelId(b))) {
       body.children.push({ id: panelId(b), type: "block", content: { mod: b.mod } });
-      added = true;
-    }
-    if (Array.isArray(head?.children) && !head.children.some((c) => c.id === `${panelId(b)}-head`)) {
-      head.children.push({ id: `${panelId(b)}-head`, type: "block", window_drag: true,
-        content: { mod: "adwaita-tabs", props: { panelHead: { title: typeof b.label === "string" && b.label ? b.label : b.mod } } } });
       added = true;
     }
   }
@@ -322,18 +312,15 @@ function runButton(b) {
 }
 
 // The side panels' style (Files, Changes), published as shared "panel.style" for panel mods from
-// tab-buttons.json, which this layout can't restyle (2026-12-04, herdr-inbox): libadwaita's sidebar
-// colour and its 1px shade toward the content, as the left sidebar (and adwaita-files' panel() and
-// adwaita-changes), the text sizes (11pt, 10pt, 9pt), and the .navigation-sidebar rows. A mod that reads
-// it draws itself to match; one that doesn't keeps its own look.
+// tab-buttons.json, which this layout can't restyle (2026-12-04, herdr-inbox): a GNOME utility pane on
+// the terminals' background, flush with the window's edges, with one line toward them (2026-12-29;
+// `bg`, `line`), the text sizes (11pt, 10pt, 9pt), and the .navigation-sidebar rows. A mod that reads it
+// draws itself to match; one that doesn't keeps its own look.
 export function panelStyle(t) {
   const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
   return {
     look: "adwaita",
-    // The sidebar colour, as the left sidebar: the panels are top-level sidebars at the window's end
-    // (libadwaita keeps the secondary colour for a sidebar nested in a content pane; 2026-12-05).
-    bg: t.chrome ?? (dark ? "#2e2e32" : "#ebebed"),
-    line: t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd"),
+    bg: t.background, line: t.border ?? (dark ? "#3f3f41" : "#e0e0e1"),
     text: 14.67, caption: 13.54, small: 12.41,
     row: { radius: 9, hover: 0.04, padX: 8 },
     // As the left sidebar: rows' text 16px in from the edge, its section headings ("Agents"), the
@@ -345,26 +332,8 @@ export function panelStyle(t) {
   };
 }
 
-// A tab-buttons.json panel's header bar, in the window's top bar (panel-head), as Files' header:
-// the title centred and bold, hidden while the panel slides; room for the window controls at the
-// end while the panel is open (adwaita-tabs' main copy draws them).
-function panelHeader(t, title) {
-  const dark = parseInt(String(t.background ?? "#000000").slice(1, 3), 16) < 128;
-  const line = t.sidebar_border ?? (dark ? "#1d1d22" : "#dbdbdd");
-  const slide = shared("panel.slide"), px = find(layout(), "panel")?.size?.px;
-  const sliding = Boolean(slide) && Date.now() < slide.until && typeof px === "number" && px < slide.open;
-  return h_flex().relative().size_full().min_w(0).items_center().border_l(1).border_color(line).text_color(t.foreground).text_size(14.67)
-    .child(div().absolute().left(0).right(0).top(0).bottom(0).flex().items_center().justify_center().px(90)
-      .child(div().max_w_full().truncate().font_bold().opacity(sliding ? 0 : 1).transition("opacity", { duration: 180, easing: "ease-out" }).child(title)));
-}
-
 export default class Tabs extends View {
   init(_props, cx) {
-    if (props()?.panelHead) {
-      // Redraw once a slide ends, so the title fades back in.
-      cx.timer.every(250, (cx) => { if (shared("panel.slide") || this.wasSliding) { this.wasSliding = Boolean(shared("panel.slide")); cx.notify(); } });
-      return;
-    }
     // keys.json's layout:Adwaita sends "adwaita-tabs.sidebar" (Ctrl+Shift+B, F9): the same
     // toggle as the button, not Herdr's hide-entirely.
     // adwaita-tabs.files / .changes toggle those panels as their buttons do; .statusbar shows or
@@ -381,8 +350,7 @@ export default class Tabs extends View {
     this.controls = ["close"];
     if (!checking()) {
       exec("gsettings", ["get", "org.gnome.desktop.wm.preferences", "button-layout"])
-        // Shared too: the side panels draw the controls in their headers while open.
-        .then(r => { if (r.code === 0) { this.controls = endControls(r.stdout); setShared("adwaita.controls", this.controls); cx.notify(); } })
+        .then(r => { if (r.code === 0) { this.controls = endControls(r.stdout); cx.notify(); } })
         .catch(() => {});
     }
     this.pressed = null;
@@ -524,7 +492,6 @@ export default class Tabs extends View {
 
   render() {
     const t = theme();
-    if (props()?.panelHead) return panelHeader(t, props().panelHead.title ?? "");
     // The panels' style for panel mods (panelStyle), shared again only when it changes (a theme switch).
     const style = panelStyle(t), styleKey = JSON.stringify(style);
     if (styleKey !== this.styleKey) { this.styleKey = styleKey; setShared("panel.style", style); }
@@ -601,12 +568,6 @@ export default class Tabs extends View {
         .when(c.active, el => el.child(div().id(`close-${c.id}`).text_color(t.dim).on_mouse_down("left", stop).on_click((_e, cx) => { cx.stop_propagation(); run("tab.close", { id: c.id }); }).child(svg("mods/adwaita-tabs/window-close-symbolic.svg").size(16))));
     };
     const root = layout(), sidebar = find(root, "sidebar"), w = window();
-    // The side panel runs the window's full height, as GNOME's full-height panes do, so while it's
-    // showing the window controls belong at its header's end, the window's corner. They must not
-    // move while it slides: this bar draws them in a Popup (above the whole window, not clipped to
-    // this bar) pinned to the window's corner, in every state. The panels' headers leave room.
-    const sidePanel = find(root, "panel");
-    const panelPx = sidePanel && !sidePanel.hidden ? (sidePanel.size?.px ?? 0) : 0;
     const showControls = Boolean(w?.buttons) && this.controls.length > 0;
     // Old saved rails and a dragged-narrow sidebar can be smaller than the window buttons.
     const lightsPadding = w?.platform === "macos" && w.titlebar === "none" && !w.fullscreen && root?.traffic_lights
@@ -709,15 +670,8 @@ export default class Tabs extends View {
           .when(Boolean(tip), el => el.tooltip(tip))
           .child(icon ? svg(icon).size(16) : label ?? b.mod);
       }))
-      // The controls' room in this bar, until the panel is wide enough to hold them (so this bar's
-      // icons move only once the panel's edge reaches them).
-      .when(showControls, el => el.child(div().flex_none().w(Math.max(0, 6 + this.controls.length * 34 + (this.controls.length - 1) * 3 - panelPx))))
-      // The controls themselves, always in a Popup pinned to the window's top-right corner (this
-      // bar's end plus the panel's width): Herdr keeps a popup a few px inside the window's edges,
-      // the same in every state, so the controls never move, open or closed or mid-slide.
-      .when(showControls, el => el.child(Popup.new("window-controls", div().size(1))
-        // Anchored past the corner, so the clamping alone decides the spot, the same every time.
-        .absolute().right(-panelPx - 40).top(-40).anchor("top_right")
-        .content(h_flex().gap(3).items_center().children(this.controls.map(control)))));
+      // The window controls at the window's corner: the bar runs the content's full width (the side
+      // panel opens below it).
+      .when(showControls, el => el.child(h_flex().flex_none().ml(3).gap(3).items_center().children(this.controls.map(control))));
   }
 }

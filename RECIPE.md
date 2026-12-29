@@ -73,39 +73,29 @@ close buttons in dialogs, and notifications through GNOME's notification system.
   a clipping frame, so the text rides down rather than squashing. A press mid-slide reverses from
   where it is.
 
-- **Side panels (Files, Changes)**, modelled on GNOME Text Editor 49's Document Properties and
-  Loupe 49's Image Properties (an end `AdwOverlaySplitView` below the header and tab bars, no
-  header of its own, an `AdwPreferencesPage` inside):
+- **Side panels (Files, Changes)**: utility panes as the GNOME HIG has them (secondary to the main view, at
+  its end, not crossing the header bar), filled as Text Editor 49's Document Properties and Loupe 49's
+  Image Properties are:
   - Toggles: icon-only 34px flat toggle buttons at the tab bar's end (`folder-symbolic`,
     `document-edit-symbolic`), tooltips "Files" / "Changes", filled 10% when on. They slide the
     `panel` column from 1px to its width (shared `panel.width`) over 250ms in 15 `layout.resize`
     steps, and back before `layout.hide`; switching panels while open is instant.
-  - Shell: the `panel` column is the root row's last child, so it runs the window's full height
-    beside `work` (tab bar, terminals, status bar). On top, level with the tab bar, a 47px stack
-    `panel-head` (switched with `panel-body`: `files-head`, `changes-head`, each `window_drag`)
-    holds each panel's header bar, drawn by the panel's own mod with `props.header`: the title
-    bold and centred, the panel's buttons, and room at the end for the window controls. Those
-    never move: adwaita-tabs draws them in a `Popup` anchored past the window's top-right corner
-    (Herdr keeps popups a few px inside the window, the same in every state), open, closed or
-    mid-slide, and keeps their room in the tab bar until the panel is wide enough to take them. It
-    shares GNOME's button layout as `adwaita.controls`. During a slide each header rides the edge
-    at its open width; its title and ⋮ are hidden until the slide ends, then fade in (180ms). Background `#2e2e32` dark / `#ebebed` light (libadwaita's sidebar colour,
-    as the left sidebar: the panel is a top-level sidebar at the window's end, a sibling of the left
-    one, not nested in the content, which would take the secondary colour; the layout sets `chrome`),
-    a 1px shade toward the content (`#1d1d22` / `#dbdbdd`, `sidebar_border`), no corners. Content 6px below the header (Files) or 18px (Changes' first group).
+  - Shell: the `panel` column sits beside `main` in `work-body`, below the tab bar, with no padding, gap or
+    corners. Background: the terminals' (libadwaita would tint a nested pane `#28282c` / `#f3f3f5`, close to
+    the left sidebar), with a 1px `border` line toward the terminals. No title. During a slide
+    the pane keeps its open width and is clipped at the panel's edge.
   - Group headings: bold 14.67px, 34px tall, an optional header-suffix button at the end.
-  - **Files:** header title = the folder's name (the shown file's, with a Back button at the
-    start, while one is open); at its end a ⋮ (`view-more-symbolic`) button opening a
+  - **Files:** a 42px first row: the folder's name in bold (the shown file's while one is open, with
+    a Back button at the start); at its end a ⋮ (`view-more-symbolic`) button opening a
     240px menu popover (12px corners): "Sort By" (dim bold 12.41px), Name / Modified / Created with
     radio indicators, a separator, "Show Hidden Files" with a check box (off by default); rows 32px,
     9px corners, hover 10%. The tree as `.navigation-sidebar` rows: 36px, 9px corners, 6px from the
     sides, 2px apart, hover 7%, the shown file's row 10%; a 16px expander (`pan-end`/`pan-down`,
     55%) for folders, 16px icons at 70%, indented 16px per level; dates dim on the right when sorted
-    by date ("19:01", "Yesterday", "25 Nov", "25 Nov 2025"). A file opens as its preview in a card
-    (12px corners, the terminals' background). The sort and Show Hidden Files are shared state
-    (`files.sort`, `files.showHidden`) so the header copy and the list copy agree; `files.root`
-    and `files.file` carry the title and the shown file.
-  - **Changes:** header title "Changes"; "Changed Files" heading with the +/− totals; a boxed list (card: white light, white
+    by date ("19:01", "Yesterday", "25 Nov", "25 Nov 2025"). A file opens as its preview, filling the
+    pane below that row. The sort and Show Hidden Files are shared state (`files.sort`,
+    `files.showHidden`).
+  - **Changes:** "Changed Files" heading with the +/− totals; a boxed list (card: white light, white
     8% dark, 12px corners, 1px separators at 12%) of 50px action rows: bold coloured status letter,
     name with its folder dimmed below, +/− counts; hover 4%, pressed 8%, the open one 10%; up to five
     rows tall, then it scrolls. The diff under a heading (the file's name) in a card on the
@@ -134,7 +124,7 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 - **tab-buttons.json** (the user's, in Herdr's config folder; watched): each `{mod, label, icon,
   tooltip}` is a 34px flat button at the tab bar's end that opens `mod` as a 1×1 frameless window
   with the focused terminal in its props. With `"panel": true`, `adwaita-tabs` adds `panel-<mod>`
-  to `panel-body` and `panel-<mod>-head` (itself, `props.panelHead.title`) to `panel-head` with
+  to `panel-body` with
   `layout.set` from the live tree, and its button slides the panel open on it.
 
 ## Built from
