@@ -131,7 +131,8 @@ close buttons in dialogs, and notifications through GNOME's notification system.
 
 - `layouts/Adwaita.json`: a copy of Herdr 0.1.18's `main` with root `theme`
   `{light: "Adwaita-Light", dark: "Adwaita-Dark"}`, `ui_font` "Adwaita Sans", `font` "Adwaita Mono",
-  `toast` "adwaita-notify", `preview` `layouts/Adwaita.svg`, `divider` colour `sidebar_border`;
+  `toast` "adwaita-notify", `preview` `layouts/Adwaita.svg`, `divider` colour `sidebar_border`, without `hover` or
+  `active` colours (GNOME shows only the resize pointer; Herdr's newer `main` sets both to the accent: don't merge that);
   brand and tabs blocks 47px, sidebar-footer 48px, `work-body` padding 0, pane frame
   `{gap 6, radius 12, lone false, border 1 "border", focus 1 "#c8880099"}`; mods renamed to the
   copies below.
